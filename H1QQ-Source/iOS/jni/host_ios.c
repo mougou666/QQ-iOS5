@@ -204,11 +204,11 @@ static uint32_t crc32_bytes(const uint8_t *data,unsigned size)
 
 void host_bootstrap(void)
 {
-    const char *dirs[]={ "A:\\\xd3\xa6\xd3\xc3", "A:\\\xd3\xa6\xd3\xc3\\\xca\xfd\xbe\xdd",
-                         "A:\\\xd3\xa6\xd3\xc3\\\xca\xfd\xbe\xdd\\QQ",
-                         "A:\\\xd3\xa6\xd3\xc3\\\xca\xfd\xbe\xdd\\QQ\\AVATAR" };
+    const char *dirs[]={ "A:\\应用", "A:\\应用\\数据",
+                         "A:\\应用\\数据\\QQ",
+                         "A:\\应用\\数据\\QQ\\AVATAR" };
     for(unsigned i=0;i<sizeof dirs/sizeof dirs[0];++i) h1_mkdir(dirs[i]);
-    const char *path="A:\\\xd3\xa6\xd3\xc3\\\xca\xfd\xbe\xdd\\QQ\\H1QQ.ID";
+    const char *path="A:\\应用\\数据\\QQ\\H1QQ.ID";
     FILE *f=host_fopen(path,"rb");
     if(f){ uint8_t probe[80]; unsigned n=(unsigned)fread(probe,1,80,f); fclose(f);
         if(n==80 && !memcmp(probe,"H1QQID1",7)){
@@ -250,6 +250,7 @@ static void *app_thread(void *arg)
 void h1_ios_start(const char *root)
 {
     if(root) snprintf(g_root,sizeof g_root,"%s",root);
+    if(g_root[0]) mkdir(g_root,0755);
     host_bootstrap();
     static pthread_t th; static int started;
     if(!started){ started=1; pthread_create(&th,0,app_thread,0); }

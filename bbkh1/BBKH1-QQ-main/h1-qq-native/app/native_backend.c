@@ -70,7 +70,7 @@ static enum qq_result error(enum qq_result code,const char *text)
 {if(text)qq_copy_text(qq_last_error,sizeof qq_last_error,qq_string(text));qq_native_save_report();return code;}
 void qq_native_save_report(void)
 {
-    char report[49152];uint32_t seconds=0,local=0;h1qq_sign_clock clock;
+    static char report[49152];uint32_t seconds=0,local=0;h1qq_sign_clock clock;
     if(c.identity.ready&&h1qq_h1_sign_clock(&c.identity,&local,&clock))seconds=clock.seconds;
     int n=snprintf(report,sizeof report,"H1QQ_NATIVE/1\nphase=%u\nauthenticated=%u\nregistered=%u\nfriends=%u\ngroups=%u\nmessage_cache=%u\nsent_acks=%u\nutc=%lu\nerror=%s\nactive_command=%s\nlast_failure_command=%s\nlast_failure=%lu\nlast_rpc_error=%d\nlast_remote_status=%lu\nlast_tcp_state=%lu\nlast_tcp_error=%lu\nlast_sso_return=%ld\nreset_count=%lu\ncancel_reset_count=%lu\nregistration_count=%lu\nbackground_failure_count=%lu\nlast_reset_reason=%lu\n",c.phase,c.account.authenticated,c.account.registered,c.friend_count,c.group_count,c.cache_count,c.sent_acks,(unsigned long)seconds,qq_last_error,c.active_command,c.last_failure_command,(unsigned long)c.last_failure,c.last_rpc_error,(unsigned long)c.last_remote_status,(unsigned long)c.last_tcp_state,(unsigned long)c.last_tcp_error,(long)c.last_sso_return,(unsigned long)c.resets,(unsigned long)c.cancel_resets,(unsigned long)c.registrations,(unsigned long)c.background_failures,(unsigned long)c.last_reset_reason);
     if(n>0&&(unsigned)n<sizeof report){int extra=snprintf(report+n,sizeof report-(unsigned)n,"session_restored=%u\nsession_saved=%u\nsession_fallbacks=%u\n",c.session_restored,c.session_saved,c.session_fallbacks);if(extra<0||(unsigned)extra>=sizeof report-(unsigned)n)return;n+=extra;}

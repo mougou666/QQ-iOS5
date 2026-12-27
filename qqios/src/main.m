@@ -982,6 +982,14 @@ static NSString *S(const char *p, unsigned cap)
     }
     if ([cmd isEqualToString:@"logout"]) {
         qq_cancel = 1;
+        {
+            NSString *doc = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) objectAtIndex:0];
+            if (doc) {
+                char sesp[1024];
+                snprintf(sesp, sizeof sesp, "%s/应用/数据/QQ/H1QQ.SES", [doc UTF8String]);
+                unlink(sesp);
+            }
+        }
         dispatch_async(_q, ^{
             @autoreleasepool { qq_native_shutdown(); qq_saved_session_forget(); }
         });
