@@ -113,9 +113,9 @@ input,textarea{-webkit-user-select:text;-webkit-touch-callout:default}
 #pg{position:absolute;left:0;top:0;right:0;bottom:0;background:#F6FAFE;z-index:62;display:none;-webkit-transform:translateX(100%);-ms-transform:translateX(100%);transform:translateX(100%);-webkit-transition:-webkit-transform .26s cubic-bezier(.2,0,0,1);transition:transform .26s cubic-bezier(.2,0,0,1)}
 #pg.on{display:block;-webkit-transform:translateX(0);-ms-transform:translateX(0);transform:translateX(0)}
 #pg .list{top:132px}
-#pf{position:absolute;left:0;top:0;right:0;bottom:0;background:#F6FAFE;z-index:63;display:none;-webkit-transform:translateX(100%);-ms-transform:translateX(100%);transform:translateX(100%);-webkit-transition:-webkit-transform .26s cubic-bezier(.2,0,0,1);transition:transform .26s cubic-bezier(.2,0,0,1)}
+#pf{position:absolute;left:0;top:0;right:0;bottom:0;background:#F6FAFE;z-index:66;display:none;-webkit-transform:translateX(100%);-ms-transform:translateX(100%);transform:translateX(100%);-webkit-transition:-webkit-transform .26s cubic-bezier(.2,0,0,1);transition:transform .26s cubic-bezier(.2,0,0,1)}
 #pf.on{display:block;-webkit-transform:translateX(0);-ms-transform:translateX(0);transform:translateX(0)}
-.pf-b{position:absolute;left:0;top:64px;right:0;bottom:64px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:22px 16px 12px}
+.pf-b{position:absolute;left:0;top:64px;right:0;bottom:64px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:22px 16px 72px}
 .pf-top{text-align:center;padding:6px 0 20px}
 .pf-av{width:72px;height:72px;line-height:72px;margin:0 auto;-webkit-border-radius:36px;border-radius:36px;overflow:hidden;background:#7FA9C9;color:#fff;font-size:30px;font-weight:600;text-align:center}
 .pf-av img{display:block;width:72px;height:72px;-webkit-border-radius:36px;border-radius:36px;background:#D2E5F4}
@@ -124,8 +124,8 @@ input,textarea{-webkit-user-select:text;-webkit-touch-callout:default}
 .pf-card{background:#fff;-webkit-border-radius:16px;border-radius:16px;padding:2px 14px;-webkit-box-shadow:0 1px 3px rgba(0,0,0,.06);box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .prow{position:relative;min-height:50px;line-height:50px;border-bottom:1px solid #EBEEF3;font-size:14px}
 .prow:last-child{border-bottom:0}
-.pk{float:left;color:#71787E;width:64px}
-.pfv{display:block;margin-left:68px;color:#181C1F;text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pk{float:left;color:#71787E;width:98px;white-space:nowrap}
+.pfv{display:block;margin-left:104px;color:#181C1F;text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pf-go{position:absolute;left:16px;right:16px;bottom:10px;height:46px;line-height:46px;text-align:center;background:#006A6A;color:#fff;font-size:15px;font-weight:600;-webkit-border-radius:23px;border-radius:23px}
 .pf-go:active{opacity:.85}
 body.dark #pf{background:#0F1416}
@@ -175,7 +175,7 @@ body.dark .spic{background:#242C31}
 .cv-img:active{-webkit-transform:scale(.92);-ms-transform:scale(.92);transform:scale(.92)}
 
 /* 侧滑栏 */
-.drawer{position:fixed;left:0;top:0;bottom:0;width:280px;z-index:76;background:#F0F4F8;-webkit-border-radius:0 16px 16px 0;border-radius:0 16px 16px 0;-webkit-box-shadow:6px 0 24px rgba(0,0,0,.16);box-shadow:6px 0 24px rgba(0,0,0,.16);-webkit-transform:translateX(-100%);-ms-transform:translateX(-100%);transform:translateX(-100%);-webkit-transition:-webkit-transform .26s cubic-bezier(.2,0,0,1);transition:transform .26s cubic-bezier(.2,0,0,1);display:none;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.drawer{position:absolute;left:0;top:0;bottom:0;height:100%;width:280px;z-index:76;background:#F0F4F8;-webkit-border-radius:0 16px 16px 0;border-radius:0 16px 16px 0;-webkit-box-shadow:6px 0 24px rgba(0,0,0,.16);box-shadow:6px 0 24px rgba(0,0,0,.16);-webkit-transform:translateX(-100%);-ms-transform:translateX(-100%);transform:translateX(-100%);-webkit-transition:-webkit-transform .26s cubic-bezier(.2,0,0,1);transition:transform .26s cubic-bezier(.2,0,0,1);display:none;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:20px}
 .drawer.on{display:block;-webkit-transform:translateX(0);-ms-transform:translateX(0);transform:translateX(0)}
 .dw-h{padding:20px 20px 16px;background:#006A6A}
 .dw-av{float:left;width:44px;height:44px;background:#C6E7FF;color:#004C6B;font-size:15px;font-weight:600;line-height:44px;text-align:center;-webkit-border-radius:22px;border-radius:22px;margin-right:14px}
@@ -272,6 +272,7 @@ body.dark .plusm .ci{color:#E7EAEE}
 body.dark .plusm .ci:active{background:#2A3237}
 
 /* 头像图片与形状 */
+.mav[data-uid],.mav[data-uid] img{cursor:pointer}
 .r .av img,.mav img,.dw-av img{display:block;width:100%;height:100%;-webkit-border-radius:inherit;border-radius:inherit;background:#D2E5F4}
 body.av-square .r .av,body.av-square .r.slim .av,body.av-square .mav,body.av-square .dw-av{-webkit-border-radius:7px;border-radius:7px}
 /* 设置里的外观控件 */
@@ -284,6 +285,85 @@ body.av-square .r .av,body.av-square .r.slim .av,body.av-square .mav,body.av-squ
 .dots{position:absolute;right:12px;top:12px;height:24px}
 .dots a{display:inline-block;width:20px;height:20px;-webkit-border-radius:10px;border-radius:10px;margin-left:6px;border:2px solid transparent}
 .dots a.on{border-color:#181C1F}
+/* ---------- 1.3.0 新增 ---------- */
+.di .i-dev{width:12px;height:18px;border:2px solid currentColor;-webkit-border-radius:3px;border-radius:3px;margin-top:14px}
+.di .i-dev:after{content:"";position:absolute;left:3px;bottom:2px;width:4px;height:1px;background:currentColor}
+.di .i-pay:before{content:"¥";position:absolute;left:0;top:-3px;font-size:17px;line-height:20px;font-weight:700}
+.lgw{overflow-y:auto;-webkit-overflow-scrolling:touch}
+.pf-chips{margin-top:8px}
+.pf-chip{display:inline-block;font-size:11.5px;line-height:22px;height:22px;padding:0 9px;margin:3px 3px 0;background:#E7EEF5;color:#42525E;-webkit-border-radius:11px;border-radius:11px}
+.pf-chip.vip{background:#FFF1CC;color:#8A5A00}
+.pf-chip.svip{background:#FFDCDC;color:#A11}
+.pf-chip.lv{background:#DDEBFF;color:#245B9E}
+body.dark .pf-chip{background:#242C31;color:#B9C4CC}
+.namecard{margin-top:4px;padding:14px 16px;background:#0E7490;background:-webkit-linear-gradient(top left,#0E7490,#006A6A);background:linear-gradient(135deg,#0E7490,#006A6A);color:#fff;-webkit-border-radius:18px;border-radius:18px;-webkit-box-shadow:0 2px 8px rgba(0,0,0,.12);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.nc-t{font-size:11px;opacity:.78;letter-spacing:.08em}
+.nc-n{font-size:18px;font-weight:600;margin-top:5px}
+.nc-s{font-size:12.5px;line-height:19px;opacity:.94;margin-top:4px;word-break:break-all}
+.nc-f{font-size:11.5px;opacity:.82;margin-top:7px}
+.pf-sec{font-size:12px;color:#71787E;padding:14px 4px 6px;letter-spacing:.02em}
+body.dark .pf-sec{color:#93A0A8}
+.prow.wrap{line-height:normal;padding:13px 0}
+.prow.wrap .pfv{white-space:normal;word-break:break-all;line-height:20px;padding-top:0}
+.pfv.num{color:#006A6A;font-weight:600}
+body.accent-orange .pfv.num{color:#C2410C}body.accent-pink .pfv.num{color:#D6336C}body.accent-red .pfv.num{color:#D92D20}
+body.accent-green .pfv.num{color:#2E7D32}body.accent-purple .pfv.num{color:#5E35B1}body.accent-cyan .pfv.num{color:#0E7490}body.accent-blue .pfv.num{color:#006A6A}
+body.dark .pfv.num{color:#8FD0F0}
+.lvl-icons{display:inline-block;vertical-align:middle;margin-left:5px;line-height:1}
+.lvl-icons em{font-style:normal;display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;font-size:13px;margin-left:2px;-webkit-border-radius:10px;border-radius:10px;background:#FFF1CC;color:#D98A00}
+.lvl-icons em.m{background:#DDEBFF;color:#2B6CB0}
+.lvl-icons em.s{background:#FFE4E6;color:#C53030}
+.medal-wall{padding:10px 0 6px;text-align:center}
+.medal{display:inline-block;width:58px;margin:4px 2px;font-size:10.5px;color:#71787E;vertical-align:top}
+.medal b{display:block;width:42px;height:42px;line-height:42px;margin:0 auto 4px;font-size:19px;background:#F2B01E;background:-webkit-linear-gradient(top,#FFE08A,#F2B01E);background:linear-gradient(180deg,#FFE08A,#F2B01E);color:#8A5A00;-webkit-border-radius:21px;border-radius:21px;-webkit-box-shadow:0 1px 3px rgba(0,0,0,.15);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.photo-grid{padding:8px 0 6px;overflow:hidden}
+.photo-grid a{display:block;float:left;width:33.33%;padding:3px}
+.photo-grid img{display:block;width:100%;height:84px;background:#D2E5F4;-webkit-border-radius:8px;border-radius:8px}
+.ph-empty{padding:16px 0;text-align:center;font-size:12.5px;color:#71787E}
+.qz-card{width:100%}
+.dev-note{font-size:11.5px;color:#71787E;padding:8px 4px 0;line-height:18px}
+@media (min-width:700px){
+  body{font-size:16px}
+  .appbar{height:76px}
+  .appbar .tt{top:22px;left:68px;font-size:24px}
+  .appbar.plain .tt{left:20px}
+  .appbar .ibtn{top:16px;width:46px;height:46px;line-height:46px}
+  .appbar .bk{top:16px;width:46px;height:46px;line-height:46px}
+  .appbar.mid .tt{padding:0 120px;line-height:76px}
+  .sr{left:50%;width:680px;margin-left:-340px;right:auto;top:90px;height:48px}
+  .sr input{height:46px;font-size:16px}
+  #app .list{top:152px;left:50%;width:720px;margin-left:-360px;right:0;border-left:1px solid #EBEEF3;border-right:1px solid #EBEEF3}
+  #pg .list{top:152px;left:50%;width:720px;margin-left:-360px;right:auto}
+  #pf .appbar .tt{line-height:76px}
+  .drawer{width:320px}
+  .di{height:54px;line-height:54px;font-size:16px}
+  .di .ico{margin-top:19px}
+  .di .i-dev{margin-top:17px}
+  .cv-h{height:76px}
+  .cv-h .tt{line-height:76px;font-size:20px;padding:0 110px}
+  .cv-h .bk{top:16px}
+  .cvg{top:16px;width:46px;height:46px;line-height:46px}
+  .cv-b{top:77px;bottom:80px;padding:14px 40px}
+  .cv-i{height:80px;padding:17px 24px}
+  .cv-f{height:46px;margin-right:132px}
+  #in{height:44px;font-size:16px}
+  .cv-s{width:46px;height:46px;line-height:46px;bottom:17px;right:24px;font-size:14px}
+  .cv-img{width:46px;height:46px;line-height:46px;bottom:17px;right:80px;font-size:14px}
+  .bub{max-width:520px;font-size:16.5px;line-height:24px}
+  .mav{width:40px;height:40px;line-height:40px;-webkit-border-radius:20px;border-radius:20px}
+  .mb{margin-left:52px}
+  .msg.me .mb{margin-left:0;margin-right:52px}
+  .pf-b{max-width:720px;left:0;right:0;margin:0 auto;padding:24px 20px 84px}
+  .pf-go{left:50%;width:680px;margin-left:-340px;right:auto}
+  .pf-sec{font-size:13px}
+  .pf-card{padding:2px 18px}
+  .sheet{left:50%;width:700px;margin-left:-350px;right:auto}
+  .dlg{width:430px;margin-left:-215px}
+  .photo-grid img{height:124px}
+  .stk-g{max-height:380px}
+  .medal{width:72px}
+  .medal b{width:52px;height:52px;line-height:52px;font-size:23px;-webkit-border-radius:26px;border-radius:26px}
+}
 /* 深色主题 */
 body.dark{background:#0F1416;color:#E7EAEE}
 body.dark #login,body.dark .list,body.dark #pg,body.dark #cv{background:#0F1416}
@@ -311,7 +391,7 @@ body.dark .seg a{color:#AEB8BF}
 body.dark .dots a.on{border-color:#fff}
 .imgph{display:inline-block;cursor:pointer;padding:5px 12px;border:1px solid #C9D6DF;background:#F2F7FA;color:#206487;-webkit-border-radius:8px;border-radius:8px;font-size:14px;line-height:20px;margin:2px 0}
 .msgimg{display:block;max-width:150px;max-height:180px;-webkit-border-radius:10px;border-radius:10px;margin:2px 0}
-.imgview{position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:72;display:none;opacity:.98}
+.imgview{position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:80;display:none;opacity:.98}
 .imgview.on{display:table;width:100%;height:100%}
 .imgview .cell{display:table-cell;vertical-align:middle;text-align:center;padding:8px}
 .imgview img{max-width:100%;max-height:100%}
@@ -363,21 +443,29 @@ body.accent-cyan .appbar,body.accent-cyan .cv-h,body.accent-cyan .dw-h,body.acce
   <div class="list" id="pgL"></div>
 </div>
 
-<!-- 好友资料 -->
+<!-- 资料 / 个人主页 -->
 <div id="pf">
   <div class="appbar mid">
     <div class="bk" onclick="closeProfile()"><i></i></div>
-    <div class="tt">资料</div>
+    <div class="tt" id="pfTitle">资料</div>
   </div>
-  <div class="pf-b">
+  <div class="pf-b" id="pfB">
     <div class="pf-top">
       <div class="pf-av" id="pfAv"></div>
       <div class="pf-nm" id="pfNm"></div>
       <div class="pf-id" id="pfId"></div>
+      <div class="pf-chips" id="pfChips"></div>
     </div>
+    <div class="pf-sec" id="pfCardSec">个性名片</div>
+    <div class="namecard" id="pfCard"></div>
+    <div class="pf-sec">详细资料</div>
     <div class="pf-card" id="pfInfo"></div>
+    <div class="pf-sec">QQ等级</div>
+    <div class="pf-card" id="pfLv"></div>
+    <div class="pf-sec" id="pfQzSec">QQ空间</div>
+    <div class="pf-card" id="pfQz"></div>
   </div>
-  <div class="pf-go" onclick="pfChat()">开始聊天</div>
+  <div class="pf-go" id="pfGo" onclick="pfMainAction()">开始聊天</div>
 </div>
 
 <!-- 会话 -->
@@ -397,11 +485,12 @@ body.accent-cyan .appbar,body.accent-cyan .cv-h,body.accent-cyan .dw-h,body.acce
 
 <!-- 侧滑栏 -->
 <div class="drawer" id="drawer">
-  <div class="dw-h">
+  <div class="dw-h" onclick="closeDrawer();openMyProfile()">
     <div style="overflow:hidden">
       <div class="dw-av" id="dwAv">Q</div>
       <div class="dw-n" id="dwN">QQ</div>
       <div class="dw-e" id="dwE">QQ 号：</div>
+      <div class="dw-e" style="opacity:.65">点击查看我的资料 ›</div>
     </div>
   </div>
   <div class="dw-s">导航</div>
@@ -412,6 +501,8 @@ body.accent-cyan .appbar,body.accent-cyan .cv-h,body.accent-cyan .dw-h,body.acce
   <div class="di" onclick="openMusic()"><i class="ico i-qz"></i>音乐</div>
   <div class="dw-hr"></div>
   <div class="di" onclick="closeDrawer();openSet()"><i class="ico i-tune"><i></i><i></i><i></i></i>设置</div>
+  <div class="di" onclick="closeDrawer();openDevice()"><i class="ico i-dev"></i>设备</div>
+  <div class="di" onclick="openPay()"><i class="ico i-pay"></i>打赏</div>
   <div class="di" onclick="closeDrawer();openAbout()"><i class="ico i-info"></i>关于</div>
 </div>
 
@@ -456,7 +547,7 @@ body.accent-cyan .appbar,body.accent-cyan .cv-h,body.accent-cyan .dw-h,body.acce
 
 <div class="dlg" id="about">
   <div class="dt">关于</div>
-  <div class="dm" id="abMe">QQ　版本 1.2.8<br>账号 —</div>
+  <div class="dm" id="abMe">QQ　版本 1.3.1 · Build 1227<br>账号 —</div>
   <div class="da"><div class="y" style="width:100%;color:#206487" onclick="closeAbout()">关闭</div></div>
 </div>
 
@@ -481,6 +572,24 @@ body.accent-cyan .appbar,body.accent-cyan .cv-h,body.accent-cyan .dw-h,body.acce
   <div class="pf-card" id="gpB"></div>
   <a class="sh-p" onclick="copyGroupId()">复制群号</a>
   <a class="sh-c" onclick="closeGroup()">关闭</a>
+</div>
+
+<!-- 设备 -->
+<div class="sheet" id="devsh">
+  <div class="grab"></div>
+  <div class="sh-t">设备</div>
+  <div class="pf-card" id="devB"></div>
+  <div class="dev-note">缓存占用统计包含应用缓存与临时文件；可用存储为设备当前剩余空间。</div>
+  <a class="sh-c" onclick="closeDevice()">关闭</a>
+</div>
+
+<!-- QQ空间信息 -->
+<div class="sheet" id="qzsh">
+  <div class="grab"></div>
+  <div class="sh-t" id="qzT">我的空间</div>
+  <div class="pf-card" id="qzB"></div>
+  <a class="sh-p" onclick="openQzoneWeb()">打开完整 QQ 空间</a>
+  <a class="sh-c" onclick="closeQz()">关闭</a>
 </div>
 
 <div class="ctx plusm" id="plusm">
@@ -530,10 +639,12 @@ function avImg(id,group){
   if(group) return 'https://p.qlogo.cn/gh/'+id+'/'+id+'/100/';
   return 'http://qlogo2.store.qq.com/qzone/'+id+'/'+id+'/100';
 }
-function avHTML(id,name,cls,group){
+function avHTML(id,name,cls,group,member){
   var l=av(name), c=cls||'av';
-  if(!id) return '<div class="'+c+'" data-l="'+esc(l)+'">'+esc(l)+'</div>';
-  return '<div class="'+c+'" data-l="'+esc(l)+'"><img src="'+avImg(id,group)+'" alt="" onerror="avFail(this)"></div>';
+  var more=member ? ' data-uid="'+esc(member)+'" data-n="'+esc(name||'')+'" onclick="msgAvatar(event,this)"' : '';
+  if(!id) return '<div class="'+c+'" data-l="'+esc(l)+'"'+more+'>'+esc(l)+'</div>';
+  var im=member ? ' data-uid="'+esc(member)+'" data-n="'+esc(name||'')+'" onclick="msgAvatar(event,this)"' : '';
+  return '<div class="'+c+'" data-l="'+esc(l)+'"'+more+'><img src="'+avImg(id,group)+'" alt=""'+im+' onerror="avFail(this)"></div>';
 }
 function avFail(img){
   var p=img?img.parentNode:null;
@@ -745,7 +856,7 @@ function renderChat(items,scroll){
       if(i===lastOwn && limg) txt='[[IMG:'+limg+']]';
       var who = m.mine ? (ME.name||titleName) : (m.sender||'对方');
       h+='<div class="msg'+(m.mine?' me':'')+'">'
-       +avHTML(m.mine?(ME.id||''):(m.sid||''), who, 'mav')
+       +avHTML(m.mine?(ME.id||''):(m.sid||((cur&&!cur.g)?cur.id:'')), who, 'mav', 0, m.mine ? '' : ((cur&&cur.g) ? (m.sid||'') : (cur?cur.id:'')))
        +'<div class="mb">'
        +(m.mine?'':'<div class="mn">'+esc(who)+'</div>')
        +'<div class="bub">'+renderText(txt)+'</div>'
@@ -882,6 +993,8 @@ function bindMsgImages(root){
   for(i=0;i<imgs.length;i++){
     (function(img){
       if(img._ib) return; img._ib=1;
+      var par=img.parentNode;
+      if(img.getAttribute('data-uid') || (par && par.getAttribute && (par.getAttribute('data-uid') || (' '+par.className+' ').indexOf(' mav ')>=0))) return;
       var u=img.getAttribute('data-u')||img.src, timer=null, sx=0, sy=0, noClick=0;
       function clear(){ if(timer){ clearTimeout(timer); timer=null; } }
       function fire(){ timer=null; noClick=Date.now(); askSaveImage(u); }
@@ -923,10 +1036,57 @@ function doSaveImage(){
   if(!u) return;
   ncall('saveImage',{url:u},function(r){ snack(r&&r.ok?'已保存到相册':'保存失败'); });
 }
-function openQzone(){
+var qzCur=null, qzSeq=0;
+function openQzone(){ openQzoneFor(ME.id||''); }
+function openQzoneFor(id){
   closeDrawer();
-  ncall('openQzone',{},function(r){ if(r && r.ok===0) snack('空间打开失败'); });
+  if(!id) id=ME.id||'';
+  if(!id){ snack('未登录'); return; }
+  qzCur=id;
+  var self=(String(id)===String(ME.id||''));
+  $('qzT').innerHTML=self?'我的空间':'TA的空间';
+  $('qzB').innerHTML='<div class="ph-empty">正在读取空间信息…</div>';
+  var s=$('qzsh'); s.style.display='block'; setTimeout(function(){ s.className='sheet on'; },10); showOvl(1);
+  var seq=++qzSeq;
+  ncall('qzone',{id:id},function(r){
+    if(seq!==qzSeq || String(qzCur)!==String(id)) return;
+    if(!r || !r.ok){
+      $('qzB').innerHTML='<div class="ph-empty">空间信息读取失败</div>';
+      return;
+    }
+    var nm=r.name||r.xlname||id;
+    $('qzT').innerHTML=(self?'我的空间':'TA的空间')+(r.qzname?' · '+r.qzname:'');
+    var h='';
+    h+=pfRow('空间名称',r.qzname||(nm+'的空间'));
+    h+=pfRow('说说数',(r.qzshuo!=null)?String(r.qzshuo):'—');
+    h+=pfRow('访客数',(r.qzvall!=null)?(String(r.qzvall)+(r.qzvtoday!=null?'（今日 '+r.qzvtoday+'）':'')):'—');
+    h+=pfRow('相册照片数',(r.qzpic!=null)?String(r.qzpic):'—');
+    if(r.qzdesc) h+=pfRow('空间描述',r.qzdesc,1);
+    $('qzB').innerHTML=h;
+  });
 }
+function closeQz(){ var s=$('qzsh'); if(!s || s.style.display!=='block') return; s.className='sheet'; setTimeout(function(){ s.style.display='none'; },270); showOvl(0); qzSeq++; }
+function openQzoneWeb(){
+  var id=qzCur||ME.id||'';
+  if(!id) return;
+  closeQz();
+  ncall('openurl',{url:'https://user.qzone.qq.com/'+id,title:'QQ空间'},function(r){ if(r&&r.ok===0) snack('打开失败'); });
+}
+function openPay(){
+  closeDrawer();
+  ncall('openurl',{url:'https://mougou666.github.io/pay.html',title:'打赏'},function(r){ if(r&&r.ok===0) snack('打赏页打开失败'); });
+}
+function openDevice(){
+  $('devB').innerHTML='<div class="ph-empty">正在读取设备信息…</div>';
+  var s=$('devsh'); s.style.display='block'; setTimeout(function(){ s.className='sheet on'; },10); showOvl(1);
+  ncall('deviceinfo',{},function(r){
+    if(!r){ $('devB').innerHTML='<div class="ph-empty">设备信息读取失败</div>'; return; }
+    var rows=[['设备型号',r.model],['设备名称',r.name],['系统版本',r.system],['屏幕规格',r.screen],['处理器架构',r.arch],['缓存占用',r.cache],['可用存储',r.storage],['当前电量',r.battery]], h='',i;
+    for(i=0;i<rows.length;i++) h+=pfRow(rows[i][0],rows[i][1]||'—',1,0);
+    $('devB').innerHTML=h;
+  });
+}
+function closeDevice(){ var s=$('devsh'); if(!s || s.style.display!=='block') return; s.className='sheet'; setTimeout(function(){ s.style.display='none'; },270); showOvl(0); }
 function openMusic(){
   closeDrawer();
   ncall('openMusic',{},function(r){ if(r && r.ok===0) snack('音乐打开失败'); });
@@ -1004,26 +1164,130 @@ function bindMsgHold(){
   }, false);
 }
 
-/* ---------- 好友资料 / 表情 / 群资料 ---------- */
-function openProfile(id,name){
-  var i, p=null, catName='';
-  for(i=0;i<FRIENDS.length;i++){ if(String(FRIENDS[i].id)===String(id)){ p=FRIENDS[i]; break; } }
-  for(i=0;i<FCATS.length;i++){ if(p && String(FCATS[i].id)===String(p.cat)){ catName=FCATS[i].name; break; } }
-  pfCur={id:id,name:name};
-  var av=$('pfAv'); av.setAttribute('data-l',av_(name));
-  av.innerHTML='<img src="'+avImg(id,0)+'" alt="" onerror="avFail(this)">';
-  $('pfNm').innerHTML=esc(name);
-  $('pfId').innerHTML='QQ 号：'+esc(id);
+/* ---------- 资料 / 个人主页 / 编辑 ---------- */
+var pfCur=null, pfData=null, pfLoadSeq=0;
+function pfRow(k,v,wrap,num){
+  return '<div class="prow'+(wrap?' wrap':'')+'"><span class="pk">'+esc(k)+'</span><span class="pfv'+(num?' num':'')+'">'+esc(v)+'</span></div>';
+}
+function constellationOf(b){
+  var m=String(b||'').match(/(\d{4})[-\/.年](\d{1,2})[-\/.月](\d{1,2})/);
+  if(!m) return '';
+  var mo=parseInt(m[2],10), d=parseInt(m[3],10);
+  var cut=[20,19,21,20,21,22,23,23,23,24,23,22];
+  var names=['摩羯座','水瓶座','双鱼座','白羊座','金牛座','双子座','巨蟹座','狮子座','处女座','天秤座','天蝎座','射手座','摩羯座'];
+  if(mo<1||mo>12||d<1||d>31) return '';
+  return d<cut[mo-1]?names[mo-1]:names[mo];
+}
+function lvIcons(level){
+  var n=parseInt(level,10)||0, sun=Math.floor(n/16), moon=Math.floor((n%16)/4), star=n%4, h='',i;
+  if(!n) return '';
+  for(i=0;i<sun&&i<4;i++) h+='<em>&#9728;</em>';
+  for(i=0;i<moon&&i<4;i++) h+='<em class="m">&#9790;</em>';
+  for(i=0;i<star&&i<4;i++) h+='<em class="s">&#9733;</em>';
+  return h?'<span class="lvl-icons">'+h+'</span>':'';
+}
+function renderProfile(){
+  var d=pfData||{}, c=pfCur; if(!c) return;
+  var id=String(c.id), self=c.kind===2;
+  var nm=d.name||c.name||id;
+  $('pfNm').innerHTML=esc(nm);
+  var sex=(d.sex===1||d.xsex===1)?1:((d.sex===2||d.xsex===2)?2:0);
+  var age=parseInt(d.age||d.xage||0,10)||0;
+  var bday='';
+  var con=d.constellation||constellationOf(bday);
+  var qqlevel=parseInt(d.qqlevel||0,10)||0;
+  var active=(d.active!=null)?parseInt(d.active,10):-1;
+  var svip=!!d.svipopen, vip=!!d.vipopen;
+  var viplevel=parseInt(d.viplevel||d.xviplevel||0,10)||0;
+  var vipgrowth=(d.vipgrowth!=null)?parseInt(d.vipgrowth,10):((d.xvipgrowth!=null)?parseInt(d.xvipgrowth,10):-1);
+  var vipspeed=(d.vipspeed!=null)?parseInt(d.vipspeed,10):((d.xvipspeed!=null)?parseInt(d.xvipspeed,10):-1);
+  var ch='';
+  if(qqlevel>0) ch+='<span class="pf-chip lv">LV'+qqlevel+'</span>';
+  if(svip) ch+='<span class="pf-chip svip">SVIP'+(viplevel||'')+'</span>';
+  else if(vip) ch+='<span class="pf-chip vip">VIP'+(viplevel||'')+'</span>';
+  if(age>0) ch+='<span class="pf-chip">'+age+'岁</span>';
+  if(con) ch+='<span class="pf-chip">'+esc(con)+'</span>';
+  $('pfChips').innerHTML=ch;
+  $('pfCard').innerHTML='<div class="nc-t">个性名片</div><div class="nc-n">'+esc(nm)+'</div><div class="nc-f">QQ '+esc(id)+(con?' · '+esc(con):'')+'</div>';
   var h='';
-  if(p && p.nick && p.nick!==name) h+='<div class="prow"><span class="pk">昵称</span><span class="pfv">'+esc(p.nick)+'</span></div>';
-  h+='<div class="prow"><span class="pk">QQ 号</span><span class="pfv">'+esc(id)+'</span></div>';
-  if(catName) h+='<div class="prow"><span class="pk">分组</span><span class="pfv">'+esc(catName)+'</span></div>';
+  h+=pfRow('昵称',nm);
+  h+=pfRow('QQ 号',id);
+  if(sex) h+=pfRow('性别',sex===1?'男':'女');
+  h+=pfRow('年龄',age>0?age+'岁':'—');
+  h+=pfRow('星座',con||'—');
   $('pfInfo').innerHTML=h;
+  var lv='';
+  if(qqlevel>0){
+    lv+=pfRow('QQ等级','LV'+qqlevel+(active>=0?' · 活跃'+active+'天':''),0,1);
+    lv+='<div class="prow" style="line-height:normal;padding:12px 0"><span class="pk">等级图标</span><span class="pfv">'+lvIcons(qqlevel)+'</span></div>';
+    if(d.nextday>0) lv+=pfRow('距下一级',d.nextday+'天');
+  } else lv+='<div class="ph-empty">暂未获取到 QQ 等级</div>';
+  $('pfLv').innerHTML=lv;
+  var qzn=d.qzname||'';
+  var qzlv=(d.qzlv!=null)?parseInt(d.qzlv,10):-1, qzpts=(d.qzpts!=null)?parseInt(d.qzpts,10):-1;
+  var qh='';
+  qh+=pfRow(self?'我的空间':'TA的空间',qzn||(nm+'的空间'));
+  qh+=pfRow('说说数',(d.qzshuo!=null)?String(d.qzshuo):'—');
+  qh+=pfRow('访客数',(d.qzvall!=null)?(String(d.qzvall)+(d.qzvtoday!=null?'（今日 '+d.qzvtoday+'）':'')):'—');
+  qh+=pfRow('相册照片数',(d.qzpic!=null)?String(d.qzpic):'—');
+  qh+='<a class="sh-c" style="display:block;line-height:44px;text-align:center;color:#206487" onclick="openQzoneFor(\''+esc(id)+'\')">查看空间信息</a>';
+  $('pfQz').innerHTML=qh;
+  var gob=$('pfGo'); if(gob){ if(self) gob.style.display='none'; else { gob.style.display='block'; gob.innerHTML='发消息'; } }
+  $('pfTitle').innerHTML=self?'我的资料':'资料';
+}
+function openProfile(id,name,kind){
+  id=String(id||'');
+  if(!id) return;
+  var k=kind||0;
+  pfCur={id:id,name:name||id,kind:k};
+  pfData={id:id,name:name||id};
+  var av=$('pfAv'); av.setAttribute('data-l',av_(name||id));
+  av.innerHTML='<img src="'+avImg(id,0)+'" alt="" onerror="avFail(this)">';
+  $('pfNm').innerHTML=esc(name||id);
+  $('pfId').innerHTML='QQ 号：'+esc(id);
+  $('pfChips').innerHTML='';
+  $('pfCard').innerHTML='<div class="nc-t">个性名片</div><div class="nc-n">'+esc(name||id)+'</div><div class="nc-s">正在加载资料…</div>';
+  $('pfInfo').innerHTML='<div class="ph-empty">正在加载资料…</div>';
+  $('pfLv').innerHTML='<div class="ph-empty">正在加载…</div>';
+  $('pfQz').innerHTML='<div class="ph-empty">正在加载…</div>';
+  var gob=$('pfGo'); if(gob){ if(k===2) gob.style.display='none'; else { gob.style.display='block'; gob.innerHTML='发消息'; } }
+  $('pfTitle').innerHTML=k===2?'我的资料':'资料';
   var pf=$('pf'); pf.style.display='block'; setTimeout(function(){ pf.className='on'; },10);
+  var seq=++pfLoadSeq;
+  ncall('profile',{id:id},function(r){
+    if(seq!==pfLoadSeq || !pfCur || String(pfCur.id)!==id) return;
+    if(r && r.ok){
+      var base=pfData||{};
+      for(var kk in r){ if(r.hasOwnProperty(kk)) base[kk]=r[kk]; }
+      if(!base.name) base.name=name||id;
+      pfData=base;
+    } else {
+      pfData.name=name||id;
+    }
+    renderProfile();
+  });
 }
 function av_(n){ return String(n||'?').charAt(0); }
-function closeProfile(){ var p=$('pf'); p.className=''; setTimeout(function(){ p.style.display='none'; },270); pfCur=null; }
+function closeProfile(){ var p=$('pf'); p.className=''; setTimeout(function(){ p.style.display='none'; },270); pfCur=null; pfData=null; pfLoadSeq++; }
+function pfMainAction(){
+  if(!pfCur || pfCur.kind===2) return;
+  pfChat();
+}
 function pfChat(){ if(!pfCur) return; var c=pfCur; closeProfile(); openChat(0,c.id,c.name); }
+function openMyProfile(){
+  if(!ME.id){ snack('未登录'); return; }
+  openProfile(ME.id,ME.name||ME.id,2);
+}
+function openMember(uid,name){ if(!uid) return; openProfile(uid,name||uid,1); }
+function msgAvatar(e,el){
+  if(e && e.stopPropagation) e.stopPropagation();
+  if(!cur) return;
+  var uid=el&&el.getAttribute('data-uid');
+  if(!uid && !cur.g) uid=cur.id;
+  if(!uid) return;
+  var nm=(el&&el.getAttribute('data-n'))||((!cur.g)?cur.name:'')||uid;
+  openProfile(uid, nm, 1);
+}
 function openPlusMenu(){ var m=$('plusm'); showOvl(1); m.style.display='block'; setTimeout(function(){ m.className='ctx plusm on'; },10); }
 function closePlusMenu(){ var m=$('plusm'); if(!m) return; m.className='ctx plusm'; setTimeout(function(){ m.style.display='none'; },180); if($('stk').className.indexOf('on')<0 && $('gsh').className.indexOf('on')<0 && $('sheet').className.indexOf('on')<0 && $('drawer').className.indexOf('on')<0) showOvl(0); }
 function plusPick(k){
@@ -1364,7 +1628,7 @@ function closeAbout(){ var a=$('about'); a.className='dlg'; setTimeout(function(
 /* ---------- 抽屉 ---------- */
 function openDrawer(){ var d=$('drawer'); renderDrawer(); showOvl(1); d.style.display='block'; setTimeout(function(){ d.className='drawer on'; },10); drawerTs=Date.now(); }
 function closeDrawer(){ var d=$('drawer'); d.className='drawer'; setTimeout(function(){ d.style.display='none'; },270); showOvl(0); }
-function closePanels(){ closeDrawer(); closeSet(); closeDialog(); closeAbout(); closeCtx(); closeMsgCtx(); closePlusMenu(); closeStickers(); closeGroup(); closeAddFriend(); }
+function closePanels(){ closeDrawer(); closeSet(); closeDialog(); closeAbout(); closeCtx(); closeMsgCtx(); closePlusMenu(); closeStickers(); closeGroup(); closeAddFriend(); closeDevice(); closeQz(); }
 function sheetTap(e){
   var t=e.target;
   if(!t) return;
@@ -1420,7 +1684,7 @@ function enterApp(){
     da.setAttribute('data-l',av(ME.name||titleName));
     da.innerHTML = ME.id ? '<img src="'+avImg(ME.id)+'" alt="" onerror="avFail(this)">' : av(ME.name||titleName);
   }
-  $('abMe').innerHTML='QQ　版本 1.2.8<br>邮箱 sfhdxmcn@163.com';
+  $('abMe').innerHTML='QQ　版本 1.3.1 · Build 1227<br>邮箱 sfhdxmcn@163.com';
   loadRecentLocal();
   setNav('r');
   render();

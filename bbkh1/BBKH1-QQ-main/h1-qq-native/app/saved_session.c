@@ -30,13 +30,17 @@ int qq_saved_session_load(const h1qq_identity *id,qq_account *a)
     f=h1_fopen(QQ_SESSION_PATH,"rb");if(!f)goto done;
     if(h1_fread(data,1,HEADER,f)!=HEADER)goto done;
     qq_reader h={data,AD,8,1};uint32_t profile=(uint32_t)qq_read(&h,4);const uint8_t *uuid=qq_take(&h,16);n=(unsigned)qq_read(&h,4);
-    if(memcmp(data,"H1QQSES1",8)||profile!=QQ_NATIVE_SUB_APP_ID||!uuid||memcmp(uuid,id->uuid,16)||n<50||n>sizeof data-HEADER)goto done;
+    if(memcmp(data,"H1QQSES2",8)||profile!=QQ_NATIVE_SUB_APP_ID||!uuid||memcmp(uuid,id->uuid,16)||n<50||n>sizeof data-HEADER)goto done;
     if(h1_fread(data+HEADER,1,n,f)!=n||h1_fread(&extra,1,1,f))goto done;
     {int closed=h1_fclose(f);f=0;if(closed)goto done;}
     key_for(id,key);if(crypto_aead_unlock(data+HEADER,data+56,key,data+32,data,AD,data+HEADER,n))goto done;
     qq_reader r={data+HEADER,n,0,1};a->uin=qq_read(&r,8);
     if(!ticket(&r,&a->tgt)||!ticket(&r,&a->d2)||!copy(&r,a->d2_key,16)||!copy(&r,a->wt_key,16)||!copy(&r,a->session_id,4))goto done;
     a->ksid_size=(unsigned)qq_read(&r,2);if(!r.ok||a->ksid_size>sizeof a->ksid||!copy(&r,a->ksid,a->ksid_size))goto done;
+    a->skey_size=(unsigned)qq_read(&r,2);if(!r.ok||a->skey_size>sizeof a->skey||!copy(&r,a->skey,a->skey_size))goto done;
+    a->vip_pskey_size=(unsigned)qq_read(&r,2);if(!r.ok||a->vip_pskey_size>sizeof a->vip_pskey||!copy(&r,a->vip_pskey,a->vip_pskey_size))goto done;
+    a->qzone_pskey_size=(unsigned)qq_read(&r,2);if(!r.ok||a->qzone_pskey_size>sizeof a->qzone_pskey||!copy(&r,a->qzone_pskey,a->qzone_pskey_size))goto done;
+    a->qzone_pt4_size=(unsigned)qq_read(&r,2);if(!r.ok||a->qzone_pt4_size>sizeof a->qzone_pt4||!copy(&r,a->qzone_pt4,a->qzone_pt4_size))goto done;
     unsigned nick=(unsigned)qq_read(&r,2);if(!r.ok||nick>=sizeof a->nickname||!copy(&r,a->nickname,nick)||r.at!=r.size)goto done;
     a->authenticated=1;a->registered=0;ok=usable(a);
 done:
@@ -48,9 +52,12 @@ int qq_saved_session_save(h1qq_identity *id,const qq_account *a)
     if(!id->ready||!usable(a))goto done;
     memset(data,0,HEADER);qq_writer w={data+HEADER,0,sizeof data-HEADER,1};
     qq_num(&w,a->uin,8);qq_short(&w,(qq_view){a->tgt.data,a->tgt.size});qq_short(&w,(qq_view){a->d2.data,a->d2.size});
-    qq_put(&w,a->d2_key,16);qq_put(&w,a->wt_key,16);qq_put(&w,a->session_id,4);qq_short(&w,(qq_view){a->ksid,a->ksid_size});qq_short(&w,qq_string(a->nickname));
+    qq_put(&w,a->d2_key,16);qq_put(&w,a->wt_key,16);qq_put(&w,a->session_id,4);qq_short(&w,(qq_view){a->ksid,a->ksid_size});
+    qq_short(&w,(qq_view){a->skey,a->skey_size});qq_short(&w,(qq_view){a->vip_pskey,a->vip_pskey_size});
+    qq_short(&w,(qq_view){a->qzone_pskey,a->qzone_pskey_size});qq_short(&w,(qq_view){a->qzone_pt4,a->qzone_pt4_size});
+    qq_short(&w,qq_string(a->nickname));
     if(!w.ok)goto done;unsigned size=w.size+HEADER;
-    qq_writer h={data,0,32,1};qq_put(&h,"H1QQSES1",8);qq_num(&h,QQ_NATIVE_SUB_APP_ID,4);qq_put(&h,id->uuid,16);qq_num(&h,w.size,4);
+    qq_writer h={data,0,32,1};qq_put(&h,"H1QQSES2",8);qq_num(&h,QQ_NATIVE_SUB_APP_ID,4);qq_put(&h,id->uuid,16);qq_num(&h,w.size,4);
     if(!h1qq_identity_random(id,data+32,24))goto done;key_for(id,key);
     crypto_aead_lock(data+HEADER,data+56,key,data+32,data,AD,data+HEADER,w.size);
     snprintf(tmp,sizeof tmp,"%s.new",QQ_SESSION_PATH);

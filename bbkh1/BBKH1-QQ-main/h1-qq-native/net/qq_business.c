@@ -135,6 +135,7 @@ int qq_text_message_parse(qq_view message,uint64_t self,unsigned group,qq_text_m
         }
         qq_view img=pbbytes(f.bytes,4);int gimg=0;
         if(!img.size){img=pbbytes(f.bytes,8);gimg=1;}
+        if(!img.size){img=pbbytes(f.bytes,14);gimg=1;}
         if(img.size){
             char url[360]={0};char md5[33]={0};unsigned mi=0;qq_view m5=pbbytes(img,gimg?13:7);
             if(m5.size==16){static const char hx[]="0123456789ABCDEF";for(unsigned i=0;i<16;++i){md5[mi++]=hx[m5.data[i]>>4];md5[mi++]=hx[m5.data[i]&15];}md5[mi]=0;}
@@ -156,6 +157,14 @@ int qq_text_message_parse(qq_view message,uint64_t self,unsigned group,qq_text_m
             if(url[0]){char mark[400];int m=snprintf(mark,sizeof mark,"[[IMG:%s]]",url);if(m>0&&used+(unsigned)m<sizeof out->text){copy(out->text+used,mark,(unsigned)m);used+=(unsigned)m;out->text[used]=0;}}
             else nontext=1;
             continue;
+        }
+        /* 非图片元素细分：商城/动画表情、普通表情、语音，其余归为非文字消息 */
+        {
+            const char *tok=0;
+            if(pbbytes(f.bytes,6).size)tok="[动画表情]";
+            else if(pbbytes(f.bytes,2).size)tok="[表情]";
+            else if(pbbytes(f.bytes,5).size)tok="[语音]";
+            if(tok){unsigned n=(unsigned)strlen(tok);if(used+n<sizeof out->text){copy(out->text+used,tok,n);used+=n;out->text[used]=0;}continue;}
         }
         nontext=1;
     }

@@ -2,7 +2,28 @@
 #include "qq_crypto.h"
 #include "qq_profile.h"
 #include "../core/core.h"
+#include <string.h>
 static void copy(void *d,const void *s,unsigned n){uint8_t *a=d;const uint8_t *b=s;for(unsigned i=0;i<n;++i)a[i]=b[i];}
+static int dom_ends(const uint8_t *d,unsigned n,const char *s)
+{
+    unsigned m=(unsigned)strlen(s);return n>=m&&!memcmp(d+n-m,s,m);
+}
+/* TLV 0x512: 2-byte count, then per domain: 2-byte len+domain, 2-byte len+pskey, 2-byte len+pt4_token */
+static void parse_pskmap(qq_account *a,qq_view v)
+{
+    const uint8_t *p=v.data;unsigned left=v.size;if(left<2)return;
+    unsigned count=((unsigned)p[0]<<8)|p[1];p+=2;left-=2;
+    while(count--&&left>=2){
+        unsigned dl=((unsigned)p[0]<<8)|p[1];p+=2;left-=2;if(dl>left)return;const uint8_t *dom=p;p+=dl;left-=dl;
+        if(left<2)return;unsigned pl=((unsigned)p[0]<<8)|p[1];p+=2;left-=2;if(pl>left)return;const uint8_t *pk=p;p+=pl;left-=pl;
+        if(left<2)return;unsigned tl=((unsigned)p[0]<<8)|p[1];p+=2;left-=2;if(tl>left)return;const uint8_t *pt=p;p+=tl;left-=tl;
+        if(dom_ends(dom,dl,"vip.qq.com")&&pl&&pl<sizeof a->vip_pskey){copy(a->vip_pskey,pk,pl);a->vip_pskey_size=pl;}
+        else if(dom_ends(dom,dl,"qzone.qq.com")&&pl&&pl<sizeof a->qzone_pskey){
+            copy(a->qzone_pskey,pk,pl);a->qzone_pskey_size=pl;
+            if(tl&&tl<sizeof a->qzone_pt4){copy(a->qzone_pt4,pt,tl);a->qzone_pt4_size=tl;}
+        }
+    }
+}
 static int ticket(qq_ticket *t,qq_view v){if(!v.size||v.size>sizeof t->data)return 0;t->size=(uint16_t)v.size;copy(t->data,v.data,v.size);return 1;}
 static uint32_t tlv_begin(qq_writer *w,unsigned tag){qq_num(w,tag,2);uint32_t at=w->size;qq_num(w,0,2);return at;}
 static void tlv_end(qq_writer *w,uint32_t at){if(w->size-at-2>65535){w->ok=0;return;}qq_patch(w,at,w->size-at-2,2);}
@@ -101,6 +122,8 @@ int qq_login_result(qq_account *a,qq_view plain,uint8_t *scratch,uint32_t cap,un
     copy(d2_key,v.data,16);a->tgt=tgt;a->d2=d2;copy(a->d2_key,d2_key,16);
     if(qq_tlv_find(records,0x108,&v)&&v.size<=sizeof a->ksid){copy(a->ksid,v.data,v.size);a->ksid_size=v.size;}
     if(qq_tlv_find(records,0x120,&v)&&v.size&&v.size<=sizeof a->skey){copy(a->skey,v.data,v.size);a->skey_size=v.size;}
+    a->vip_pskey_size=a->qzone_pskey_size=a->qzone_pt4_size=0;
+    if(qq_tlv_find(records,0x512,&v))parse_pskmap(a,v);
     if(qq_tlv_find(records,0x134,&v)&&v.size==16)copy(a->wt_key,v.data,16);
     if(qq_tlv_find(records,0x11a,&v)&&v.size>=5){unsigned length=v.data[4];if(length<=v.size-5)qq_copy_text(a->nickname,sizeof a->nickname,(qq_view){v.data+5,length});}
     a->authenticated=1;qq_clear(&a->tmp_pwd,sizeof a->tmp_pwd);qq_clear(&a->tmp_sig,sizeof a->tmp_sig);qq_clear(&a->qr_ticket,sizeof a->qr_ticket);

@@ -9,6 +9,8 @@
 #include <time.h>
 #include <dirent.h>
 #include <sys/stat.h>
+#include <sys/sysctl.h>
+#include <sys/utsname.h>
 #include "qq.h"
 #include "avatars.h"
 #include "h1_filesystem.h"
@@ -247,6 +249,373 @@ static NSString *S(const char *p, unsigned cap)
     return s ? s : @"";
 }
 
+/* ---------- 1.3.0 设备 / 资料 / 空间辅助 ---------- */
+static NSString *urlenc(NSString *s)
+{
+    if (!s) return @"";
+    NSString *e = (NSString *)CFURLCreateStringByAddingPercentEscapes(kCFAllocatorDefault, (CFStringRef)s, NULL,
+        CFSTR("!*'();:@&=+$,/?%#[]\""), kCFStringEncodingUTF8);
+    return e ? [e autorelease] : @"";
+}
+static NSString *fmtSize(unsigned long long n)
+{
+    if (n < 1024) return [NSString stringWithFormat:@"%llu B", n];
+    if (n < 1024ULL * 1024) return [NSString stringWithFormat:@"%.1f KB", (double)n / 1024.0];
+    if (n < 1024ULL * 1024 * 1024) return [NSString stringWithFormat:@"%.1f MB", (double)n / 1048576.0];
+    return [NSString stringWithFormat:@"%.2f GB", (double)n / 1073741824.0];
+}
+static unsigned long long treeSize(NSString *path)
+{
+    if (![path length]) return 0;
+    NSFileManager *fm = [NSFileManager defaultManager];
+    BOOL isDir = NO;
+    if (![fm fileExistsAtPath:path isDirectory:&isDir]) return 0;
+    if (!isDir) {
+        NSDictionary *a = [fm attributesOfItemAtPath:path error:NULL];
+        return a ? [[a objectForKey:NSFileSize] unsignedLongLongValue] : 0;
+    }
+    unsigned long long total = 0;
+    NSDirectoryEnumerator *en = [fm enumeratorAtPath:path];
+    NSString *rel;
+    while ((rel = [en nextObject])) {
+        NSDictionary *a = [[en fileAttributes] retain];
+        if ([[a objectForKey:NSFileType] isEqualToString:NSFileTypeRegular])
+            total += [[a objectForKey:NSFileSize] unsignedLongLongValue];
+        [a release];
+    }
+    return total;
+}
+static NSString *deviceModelName(NSString *machine)
+{
+    if (![machine length]) return @"未知";
+    NSDictionary *map = [NSDictionary dictionaryWithObjectsAndKeys:
+        @"iPhone 4S", @"iPhone4,1",
+        @"iPhone 5", @"iPhone5,1", @"iPhone 5", @"iPhone5,2",
+        @"iPhone 5c", @"iPhone5,3", @"iPhone 5c", @"iPhone5,4",
+        @"iPhone 5s", @"iPhone6,1", @"iPhone 5s", @"iPhone6,2",
+        @"iPhone 4", @"iPhone3,1", @"iPhone 4", @"iPhone3,2", @"iPhone 4", @"iPhone3,3",
+        @"iPhone 3GS", @"iPhone2,1", @"iPhone 3G", @"iPhone1,2", @"iPhone", @"iPhone1,1",
+        @"iPod touch 5", @"iPod5,1", @"iPod touch 4", @"iPod4,1",
+        @"iPad 1", @"iPad1,1",
+        @"iPad 2", @"iPad2,1", @"iPad 2", @"iPad2,2", @"iPad 2", @"iPad2,3", @"iPad 2", @"iPad2,4",
+        @"iPad mini", @"iPad2,5", @"iPad mini", @"iPad2,6", @"iPad mini", @"iPad2,7",
+        @"iPad 3", @"iPad3,1", @"iPad 3", @"iPad3,2", @"iPad 3", @"iPad3,3",
+        @"iPad 4", @"iPad3,4", @"iPad 4", @"iPad3,5", @"iPad 4", @"iPad3,6",
+        @"iPad Air", @"iPad4,1", @"iPad Air", @"iPad4,2", @"iPad Air", @"iPad4,3",
+        @"iPad mini 2", @"iPad4,4", @"iPad mini 2", @"iPad4,5", @"iPad mini 2", @"iPad4,6",
+        @"iPad mini 3", @"iPad4,7", @"iPad mini 3", @"iPad4,8", @"iPad mini 3", @"iPad4,9",
+        nil];
+    NSString *n = [map objectForKey:machine];
+    return n ? [NSString stringWithFormat:@"%@ (%@)", n, machine] : machine;
+}
+static NSString *cpuArchName(void)
+{
+    int type = 0, sub = 0;
+    size_t sz = sizeof type;
+    sysctlbyname("hw.cputype", &type, &sz, NULL, 0);
+    sz = sizeof sub;
+    sysctlbyname("hw.cpusubtype", &sub, &sz, NULL, 0);
+    if (type == 12) {
+        if (sub == 6) return @"armv6";
+        if (sub == 9) return @"armv7";
+        if (sub == 11) return @"armv7s";
+        if (sub == 12) return @"armv7k";
+        return [NSString stringWithFormat:@"arm(sub%d)", sub];
+    }
+    if (type == 16777228) return (sub == 2) ? @"arm64e" : @"arm64";
+    return [NSString stringWithFormat:@"cpu(%d/%d)", type, sub];
+}
+static NSData *hget(NSString *url, NSString *cookie, NSString *referer, long *statusOut)
+{
+    if (![url length]) return nil;
+    NSURL *u = [NSURL URLWithString:url];
+    if (!u) return nil;
+    NSMutableURLRequest *rq = [NSMutableURLRequest requestWithURL:u cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:6.0];
+    [rq setValue:@"Mozilla/5.0 (iPhone; CPU iPhone OS 6_1_3 like Mac OS X) AppleWebKit/536.26 (KHTML, like Gecko) Mobile/10B329 QQ/6.5.0" forHTTPHeaderField:@"User-Agent"];
+    [rq setValue:@"zh-CN,zh;q=0.8" forHTTPHeaderField:@"Accept-Language"];
+    if ([cookie length]) [rq setValue:cookie forHTTPHeaderField:@"Cookie"];
+    if ([referer length]) [rq setValue:referer forHTTPHeaderField:@"Referer"];
+    NSURLResponse *resp = nil;
+    NSError *err = nil;
+    NSData *d = [NSURLConnection sendSynchronousRequest:rq returningResponse:&resp error:&err];
+    long st = 0;
+    if ([resp isKindOfClass:[NSHTTPURLResponse class]]) st = (long)[(NSHTTPURLResponse *)resp statusCode];
+    if (statusOut) *statusOut = st;
+    ui_diag(@"http %@ status=%ld len=%lu err=%ld", [u host], st, (unsigned long)[d length], (long)[err code]);
+    return (d && !err) ? d : nil;
+}
+static unsigned gtkOf(const char *skey)
+{
+    unsigned h = 5381;
+    if (skey) while (*skey) { h += (h << 5) + (unsigned char)(*skey); skey++; }
+    return h & 0x7fffffffU;
+}
+static id jfind(id o, NSString *key, int depth)
+{
+    if (!o || depth < 0) return nil;
+    if ([o isKindOfClass:[NSDictionary class]]) {
+        id v = [o objectForKey:key];
+        if (v) return v;
+        NSEnumerator *e = [o keyEnumerator];
+        id k;
+        while ((k = [e nextObject])) {
+            id r = jfind([o objectForKey:k], key, depth - 1);
+            if (r) return r;
+        }
+    } else if ([o isKindOfClass:[NSArray class]]) {
+        NSEnumerator *e = [o objectEnumerator];
+        id x;
+        while ((x = [e nextObject])) {
+            id r = jfind(x, key, depth - 1);
+            if (r) return r;
+        }
+    }
+    return nil;
+}
+static long long jnum(id o, NSString *key)
+{
+    id v = jfind(o, key, 4);
+    if ([v isKindOfClass:[NSNumber class]]) return [v longLongValue];
+    if ([v isKindOfClass:[NSString class]]) return [v longLongValue];
+    return 0;
+}
+static NSString *jstr(id o, NSString *key)
+{
+    id v = jfind(o, key, 4);
+    if ([v isKindOfClass:[NSString class]]) return v;
+    if ([v isKindOfClass:[NSNumber class]]) return [v stringValue];
+    return nil;
+}
+static NSString *reFirst(NSString *s, NSString *pat)
+{
+    if (![s length]) return nil;
+    NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:pat options:NSRegularExpressionCaseInsensitive error:NULL];
+    if (!re) return nil;
+    NSTextCheckingResult *m = [re firstMatchInString:s options:0 range:NSMakeRange(0, [s length])];
+    if (!m || [m numberOfRanges] < 2) return nil;
+    NSRange r = [m rangeAtIndex:1];
+    if (r.location == NSNotFound) return nil;
+    return [s substringWithRange:r];
+}
+static void putNum(NSMutableDictionary *d, NSString *k, long long v, long long base)
+{
+    if (v >= base) [d setObject:[NSNumber numberWithLongLong:v] forKey:k];
+}
+static void putStr(NSMutableDictionary *d, NSString *k, NSString *v)
+{
+    if ([v length]) [d setObject:v forKey:k];
+}
+
+/* 解析空间主页内嵌的 ownerProfileSummary 数组：
+   [0]昵称 [1]性别(0男/1女) [2]年龄 [3]地区 [4]空间昵称 [5]个性签名 [6]生日 */
+static void parseOwnerSummary(NSString *hs, NSMutableDictionary *d)
+{
+    if (![hs length]) return;
+    NSRange r = [hs rangeOfString:@"ownerProfileSummary="];
+    if (r.location == NSNotFound) return;
+    NSUInteger p = r.location + r.length;
+    NSRange rb = [hs rangeOfString:@"[" options:0 range:NSMakeRange(p, [hs length] - p)];
+    if (rb.location == NSNotFound) return;
+    NSUInteger e = rb.location + 1, lim = [hs length];
+    if (lim - rb.location > 4000) lim = rb.location + 4000;
+    BOOL inStr = NO, esc = NO;
+    for (; e < lim; e++) {
+        unichar ch = [hs characterAtIndex:e];
+        if (inStr) {
+            if (esc) esc = NO;
+            else if (ch == '\\') esc = YES;
+            else if (ch == '"') inStr = NO;
+        } else {
+            if (ch == '"') inStr = YES;
+            else if (ch == ']') break;
+        }
+    }
+    if (e >= lim) return;
+    NSString *js = [hs substringWithRange:NSMakeRange(rb.location, e - rb.location + 1)];
+    NSData *jd = [js dataUsingEncoding:NSUTF8StringEncoding];
+    if (!jd) return;
+    id arr = [NSJSONSerialization JSONObjectWithData:jd options:0 error:NULL];
+    if (![arr isKindOfClass:[NSArray class]] || [arr count] < 4) return;
+    id v;
+    v = [arr objectAtIndex:0];
+    if ([v isKindOfClass:[NSString class]] && [v length] && ![d objectForKey:@"xlname"])
+        [d setObject:v forKey:@"xlname"];
+    v = [arr objectAtIndex:1];
+    if ([v isKindOfClass:[NSNumber class]]) {
+        int g = [v intValue];
+        if (g == 0 || g == 1) [d setObject:[NSNumber numberWithInt:(g == 1 ? 2 : 1)] forKey:@"xsex"];
+    }
+    v = [arr objectAtIndex:2];
+    if ([v isKindOfClass:[NSNumber class]] && [v intValue] > 0) putNum(d, @"xage", [v intValue], 1);
+    v = [arr objectAtIndex:3];
+    if ([v isKindOfClass:[NSString class]] && [v length]) {
+        NSString *rg = v;
+        NSRange q = [rg rangeOfString:@"@@"];
+        if (q.location != NSNotFound) rg = [rg substringToIndex:q.location];
+        while ([rg hasSuffix:@"@"]) rg = [rg substringToIndex:[rg length] - 1];
+        rg = [rg stringByReplacingOccurrencesOfString:@"@" withString:@" "];
+        putStr(d, @"region", rg);
+    }
+    if ([arr count] > 4) {
+        v = [arr objectAtIndex:4];
+        if ([v isKindOfClass:[NSString class]] && [v length]) putStr(d, @"qzname", v);
+    }
+    if ([arr count] > 5) {
+        v = [arr objectAtIndex:5];
+        if ([v isKindOfClass:[NSString class]] && [v length]) putStr(d, @"sign", v);
+    }
+    if ([arr count] > 6) {
+        v = [arr objectAtIndex:6];
+        if ([v isKindOfClass:[NSString class]]) {
+            NSString *bv = reFirst(v, @"([0-9]{4})[-/.年]([0-9]{1,2})[-/.月]([0-9]{1,2})");
+            (void)bv;
+            NSRegularExpression *bre = [NSRegularExpression regularExpressionWithPattern:@"([0-9]{4})[-/.年]([0-9]{1,2})[-/.月]([0-9]{1,2})" options:0 error:NULL];
+            NSTextCheckingResult *bm = bre ? [bre firstMatchInString:v options:0 range:NSMakeRange(0, [v length])] : nil;
+            if (bm && [bm numberOfRanges] >= 4) {
+                int yy = [[v substringWithRange:[bm rangeAtIndex:1]] intValue];
+                int mm = [[v substringWithRange:[bm rangeAtIndex:2]] intValue];
+                int dd = [[v substringWithRange:[bm rangeAtIndex:3]] intValue];
+                if (yy >= 1900 && yy <= 2100 && mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31)
+                    putStr(d, @"birthday", [NSString stringWithFormat:@"%04d-%02d-%02d", yy, mm, dd]);
+            }
+        }
+    }
+}
+
+/* 空间信息（xiaoapi 公开接口）+ 登录态下会员/QQ等级（club.vip）与空间主页（qzone） */
+static void fetchQzoneData(NSString *uid, BOOL selfFlag, NSMutableDictionary *d)
+{
+    NSData *xd = hget([NSString stringWithFormat:@"https://xiaoapi.cn/v1/qzone_info.php?qq=%@", urlenc(uid)], nil, nil, NULL);
+    if (xd) {
+        id root = [NSJSONSerialization JSONObjectWithData:xd options:0 error:NULL];
+        id data = [root isKindOfClass:[NSDictionary class]] ? [root objectForKey:@"data"] : nil;
+        if ([data isKindOfClass:[NSDictionary class]]) {
+            id ui = [data objectForKey:@"user_info"];
+            if ([ui isKindOfClass:[NSDictionary class]]) {
+                putStr(d, @"xlname", jstr(ui, @"name"));
+                putStr(d, @"qzname", jstr(ui, @"qzone_name"));
+                putStr(d, @"qzdesc", jstr(ui, @"qzone_desc"));
+                putStr(d, @"constellation", jstr(ui, @"constellation"));
+                NSString *g = jstr(ui, @"gender");
+                if ([g isEqualToString:@"男"]) [d setObject:[NSNumber numberWithInt:1] forKey:@"xsex"];
+                else if ([g isEqualToString:@"女"]) [d setObject:[NSNumber numberWithInt:2] forKey:@"xsex"];
+                putNum(d, @"xage", jnum(ui, @"age"), 1);
+            }
+            id qi = [data objectForKey:@"qzone_info"];
+            if ([qi isKindOfClass:[NSDictionary class]]) {
+                putNum(d, @"qzpic", jnum(qi, @"pic_count"), 0);
+                putNum(d, @"qzshuo", jnum(qi, @"shuoshuo_count"), 0);
+                putNum(d, @"qzvtoday", jnum(qi, @"visitor_today_count"), 0);
+                putNum(d, @"qzvall", jnum(qi, @"visitor_all_count"), 0);
+            }
+            id vi = [data objectForKey:@"vip_info"];
+            if ([vi isKindOfClass:[NSDictionary class]]) {
+                long long isv = jnum(vi, @"isVip"), lv = jnum(vi, @"level"), sc = jnum(vi, @"vip_score"), sp = jnum(vi, @"vip_speed");
+                if (isv > 0) [d setObject:[NSNumber numberWithInt:1] forKey:@"xvip"];
+                putNum(d, @"xviplevel", lv, 1);
+                putNum(d, @"xvipgrowth", sc, 0);
+                putNum(d, @"xvipspeed", sp, 1);
+                putNum(d, @"xvipratio", jnum(vi, @"vip_ratio"), 0);
+            }
+        }
+    }
+    if (!xd) return; /* 网络不可用时直接返回协议资料，避免连续超时 */
+    if (!selfFlag) return;
+    char skey[300] = "", vpsk[300] = "", qpsk[300] = "", pt4[300] = "";
+    int sn = qq_web_skey(skey, sizeof skey);
+    int vn = qq_web_pskey("vip", vpsk, sizeof vpsk, NULL, 0);
+    int qn = qq_web_pskey("qzone", qpsk, sizeof qpsk, pt4, sizeof pt4);
+    if (sn <= 0 && vn <= 0 && qn <= 0) { ui_diag(@"qzone no tickets"); return; }
+    NSString *ref = @"https://club.vip.qq.com/";
+    if (vn > 0 || sn > 0) {
+        const char *useKey = vn > 0 ? vpsk : skey;
+        unsigned gtk = gtkOf(useKey);
+        NSString *cookie;
+        if (vn > 0)
+            cookie = [NSString stringWithFormat:@"p_skey=%s; p_uin=o%@; uin=o%@; skey=%s", vpsk, uid, uid, skey];
+        else
+            cookie = [NSString stringWithFormat:@"uin=o%@; p_uin=o%@; skey=%s", uid, uid, skey];
+        NSData *pd = hget([NSString stringWithFormat:@"https://club.vip.qq.com/api/getPrivileges?g_tk=%u", gtk], cookie, ref, NULL);
+        if (pd) {
+            id root = [NSJSONSerialization JSONObjectWithData:pd options:0 error:NULL];
+            long long gv = jnum(root, @"iGrowthValue"), gs = jnum(root, @"iGrowthSpeed"), sr = jnum(root, @"iVipSpeedRate");
+            if (jnum(root, @"iOpenVip") || jnum(root, @"iVip")) [d setObject:[NSNumber numberWithInt:1] forKey:@"vipopen"];
+            if (jnum(root, @"iOpenSVip") || jnum(root, @"iSVip")) [d setObject:[NSNumber numberWithInt:1] forKey:@"svipopen"];
+            putNum(d, @"viplevel", jnum(root, @"iVipLevel"), 1);
+            putNum(d, @"vipgrowth", gv, 0);
+            putNum(d, @"vipspeed", gs ? gs : sr, 1);
+            putStr(d, @"vipexp", jstr(root, @"expireTime"));
+        }
+        NSString *body = [NSString stringWithFormat:@"{\"iUin\":%@,\"iKeyType\":0,\"iPCLogin\":0,\"sSessionKey\":\"%s\"}", uid, skey];
+        NSData *ld = hget([NSString stringWithFormat:@"https://club.vip.qq.com/api/vip/getQQLevelInfo?g_tk=%u&requestBody=%@", gtk, urlenc(body)], cookie, ref, NULL);
+        if (ld) {
+            id root = [NSJSONSerialization JSONObjectWithData:ld options:0 error:NULL];
+            putNum(d, @"qqlevel", jnum(root, @"iQQLevel"), 1);
+            putNum(d, @"active", jnum(root, @"iTotalActiveDay"), 0);
+            putNum(d, @"nextday", jnum(root, @"iNextLevelDay"), 0);
+            if (jnum(root, @"iSVip")) [d setObject:[NSNumber numberWithInt:1] forKey:@"svipopen"];
+            if (jnum(root, @"iVip")) [d setObject:[NSNumber numberWithInt:1] forKey:@"vipopen"];
+            putNum(d, @"viplevel", jnum(root, @"iVipLevel"), 1);
+            putNum(d, @"vipspeed", jnum(root, @"iVipSpeedRate"), 1);
+        }
+    }
+    if (qn <= 0) return;
+    /* 空间主页 HTML（必须带 qzone.qq.com 域的 p_skey 与 pt4_token 才是登录态） */
+    NSString *qck = [NSString stringWithFormat:@"p_skey=%s; p_uin=o%@; uin=o%@; skey=%s", qpsk, uid, uid, skey];
+    if (pt4[0]) qck = [qck stringByAppendingFormat:@"; pt4_token=%s", pt4];
+    NSData *hd = hget([NSString stringWithFormat:@"https://user.qzone.qq.com/%@", uid], qck, @"https://user.qzone.qq.com/", NULL);
+    if (hd) {
+        NSString *hs = [[[NSString alloc] initWithData:hd encoding:NSUTF8StringEncoding] autorelease];
+        if (!hs) hs = [[[NSString alloc] initWithData:hd encoding:NSISOLatin1StringEncoding] autorelease];
+        if ([hs rangeOfString:@"ownerProfileSummary="].location == NSNotFound && [hs rangeOfString:@"ptlogin"].location != NSNotFound)
+            ui_diag(@"qzone login page len=%lu", (unsigned long)[hs length]);
+        parseOwnerSummary(hs, d);
+        NSString *v;
+        if ((v = reFirst(hs, @"flower:\\{[\\s\\S]{0,600}?score:\\+\"([0-9]{1,9})\""))) putNum(d, @"qzpts", [v longLongValue], 0);
+        if ((v = reFirst(hs, @"flower:\\{[\\s\\S]{0,600}?gardener:\\+\"([0-9]{1,6})\""))) putNum(d, @"qzlv", [v longLongValue], 0);
+        if ((v = reFirst(hs, @"(space_item/orig/[^\"'\\)\\]<>]{0,160}?_top\\.jpg)"))) {
+            NSString *cov = [@"https://i.gtimg.cn/qzone/" stringByAppendingString:v];
+            [d setObject:cov forKey:@"cover"];
+        }
+        if ((v = reFirst(hs, @"(?:medal[_-]?count|medalCount)[\"']?\\s*[:=]\\s*\"?([0-9]{1,4})"))) putNum(d, @"medal", [v longLongValue], 0);
+        else if ((v = reFirst(hs, @"([0-9]{1,4})\\s*枚勋章"))) putNum(d, @"medal", [v longLongValue], 0);
+        NSMutableArray *ph = [NSMutableArray array];
+        NSString *cov = [d objectForKey:@"cover"];
+        if (cov) [ph addObject:cov];
+        NSRegularExpression *pre = [NSRegularExpression regularExpressionWithPattern:@"https?://[A-Za-z0-9./_%?=&;:\\-]+(?:qpic\\.cn|photo\\.store\\.qq\\.com)[A-Za-z0-9./_%?=&;:\\-]*" options:0 error:NULL];
+        if (pre && [hs length]) {
+            NSArray *ms = [pre matchesInString:hs options:0 range:NSMakeRange(0, [hs length])];
+            NSUInteger i;
+            for (i = 0; i < [ms count] && [ph count] < 6; i++) {
+                NSRange r = [[ms objectAtIndex:i] range];
+                NSString *u = [hs substringWithRange:r];
+                NSString *lu = [u lowercaseString];
+                if ([lu rangeOfString:@"qlogo"].location != NSNotFound) continue;
+                if ([lu rangeOfString:@".jpg"].location == NSNotFound && [lu rangeOfString:@".jpeg"].location == NSNotFound && [lu rangeOfString:@".png"].location == NSNotFound && [lu rangeOfString:@"/photo/"].location == NSNotFound) continue;
+                if (![ph containsObject:u]) [ph addObject:u];
+            }
+        }
+        if ([ph count]) [d setObject:ph forKey:@"photos"];
+    }
+}
+
+/* iPad 支持横竖屏；iPhone 保持竖屏 */
+@interface RootVC : UIViewController
+@end
+@implementation RootVC
+- (BOOL)shouldAutorotateToInterfaceOrientation:(UIInterfaceOrientation)o
+{
+    if (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) return YES;
+    return (o == UIInterfaceOrientationPortrait);
+}
+- (BOOL)shouldAutorotate { return YES; }
+- (NSUInteger)supportedInterfaceOrientations
+{
+    if (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) return UIInterfaceOrientationMaskAll;
+    return UIInterfaceOrientationMaskPortrait;
+}
+@end
+
 @interface QQApp : UIResponder <UIApplicationDelegate, UIWebViewDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate>
 {
     UIWindow *_window;
@@ -299,7 +668,7 @@ static NSString *S(const char *p, unsigned cap)
     _web.userInteractionEnabled = YES;
     _web.scrollView.bounces = NO;
     _web.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    UIViewController *vc = [[[UIViewController alloc] init] autorelease];
+    UIViewController *vc = [[[RootVC alloc] init] autorelease];
     vc.view = _web;
     _window.rootViewController = vc;
     [_window makeKeyAndVisible];
@@ -442,6 +811,110 @@ static NSString *S(const char *p, unsigned cap)
 
 - (void)handle:(NSString *)cmd p:(NSDictionary *)p cb:(NSString *)cb
 {
+    if ([cmd isEqualToString:@"deviceinfo"]) {
+        UIDevice *ud = [UIDevice currentDevice];
+        if (![ud isBatteryMonitoringEnabled]) [ud setBatteryMonitoringEnabled:YES];
+        float bl = [ud batteryLevel];
+        int bat = (bl < 0) ? -1 : (int)(bl * 100.0f + 0.5f);
+        NSString *bst = @"未知";
+        switch ([ud batteryState]) {
+            case UIDeviceBatteryStateCharging: bst = @"充电中"; break;
+            case UIDeviceBatteryStateFull: bst = @"已充满"; break;
+            case UIDeviceBatteryStateUnplugged: bst = @"未充电"; break;
+            default: break;
+        }
+        char mach[64] = "";
+        size_t msz = sizeof mach;
+        sysctlbyname("hw.machine", mach, &msz, NULL, 0);
+        NSString *machine = [NSString stringWithUTF8String:mach];
+        if (!machine) machine = @"";
+        CGRect sb = [UIScreen mainScreen].bounds;
+        CGFloat sc = [UIScreen mainScreen].scale;
+        if (sc < 1) sc = 1;
+        int pw = (int)(sb.size.width * sc + 0.5f), ph = (int)(sb.size.height * sc + 0.5f);
+        NSDictionary *fs = [[NSFileManager defaultManager] attributesOfFileSystemForPath:NSHomeDirectory() error:NULL];
+        unsigned long long ffree = fs ? [[fs objectForKey:NSFileSystemFreeSize] unsignedLongLongValue] : 0;
+        unsigned long long ftotal = fs ? [[fs objectForKey:NSFileSystemSize] unsignedLongLongValue] : 0;
+        unsigned long long cache = treeSize([NSHomeDirectory() stringByAppendingPathComponent:@"Library/Caches"]) + treeSize(NSTemporaryDirectory());
+        NSString *screen = [NSString stringWithFormat:@"%d×%d 点 @%.0fx（像素 %d×%d）", (int)sb.size.width, (int)sb.size.height, sc, pw, ph];
+        NSString *storage = ftotal ? [NSString stringWithFormat:@"可用 %@ / 共 %@", fmtSize(ffree), fmtSize(ftotal)] : fmtSize(ffree);
+        NSString *battery = (bat < 0) ? @"未知" : [NSString stringWithFormat:@"%d%%（%@）", bat, bst];
+        NSDictionary *d = [NSDictionary dictionaryWithObjectsAndKeys:
+            deviceModelName(machine), @"model",
+            ([ud.name length] ? ud.name : @"未知"), @"name",
+            [NSString stringWithFormat:@"%@ %@", ud.systemName, ud.systemVersion], @"system",
+            screen, @"screen",
+            cpuArchName(), @"arch",
+            fmtSize(cache), @"cache",
+            storage, @"storage",
+            battery, @"battery", nil];
+        [self reply:cb json:J(d)];
+        return;
+    }
+    if ([cmd isEqualToString:@"openurl"]) {
+        NSString *url = [p objectForKey:@"url"];
+        NSString *title = [p objectForKey:@"title"];
+        NSString *lo = [url lowercaseString];
+        if (![lo hasPrefix:@"http://"] && ![lo hasPrefix:@"https://"]) {
+            [self reply:cb json:@"{\"ok\":0,\"err\":\"链接无效\"}"];
+            return;
+        }
+        [self openPage:url title:([title length] ? title : @"网页")];
+        [self reply:cb json:@"{\"ok\":1}"];
+        return;
+    }
+    if ([cmd isEqualToString:@"profile"] || [cmd isEqualToString:@"qzone"]) {
+        BOOL isProfile = [cmd isEqualToString:@"profile"];
+        NSString *uid = [[p objectForKey:@"id"] copy];
+        NSString *selfId = [_selfId retain];
+        NSString *selfName = [_selfName retain];
+        if (![uid length]) { [uid release]; uid = [selfId copy]; }
+        if (![uid length]) {
+            [uid release]; [selfId release]; [selfName release];
+            [self reply:cb json:@"{\"ok\":0,\"err\":\"未登录\"}"];
+            return;
+        }
+        BOOL selfFlag = (selfId && [uid isEqualToString:selfId]);
+        [cb retain];
+        dispatch_async(_q, ^{
+            @autoreleasepool {
+                NSMutableDictionary *d = [NSMutableDictionary dictionary];
+                [d setObject:[NSNumber numberWithInt:1] forKey:@"ok"];
+                [d setObject:uid forKey:@"id"];
+                if (selfFlag && selfName) [d setObject:selfName forKey:@"name"];
+                if (isProfile) {
+                    qq_config cfg = {1};
+                    qq_profile *pf = (qq_profile *)malloc(sizeof(qq_profile));
+                    if (pf) {
+                        memset(pf, 0, sizeof *pf);
+                        enum qq_result e = qq_search_user(&cfg, [uid UTF8String], pf);
+                        if (e == QQ_OK) {
+                            putStr(d, @"name", S(pf->name, sizeof pf->name));
+                            putStr(d, @"city", S(pf->city, sizeof pf->city));
+                            putStr(d, @"sign", S(pf->sign, sizeof pf->sign));
+                            if (pf->sex) [d setObject:[NSNumber numberWithInt:pf->sex] forKey:@"sex"];
+                            if (pf->age > 0) [d setObject:[NSNumber numberWithInt:pf->age] forKey:@"age"];
+                        }
+                        free(pf);
+                    }
+                }
+                fetchQzoneData(uid, selfFlag, d);
+                if (isProfile) {
+                    if (![[d objectForKey:@"name"] length]) { NSString *xl = [d objectForKey:@"xlname"]; if ([xl length]) [d setObject:xl forKey:@"name"]; }
+                    if (![[d objectForKey:@"sign"] length]) { NSString *qd = [d objectForKey:@"qzdesc"]; if ([qd length]) [d setObject:qd forKey:@"sign"]; }
+                    if (![d objectForKey:@"sex"]) { id xs = [d objectForKey:@"xsex"]; if (xs) [d setObject:xs forKey:@"sex"]; }
+                    if (![d objectForKey:@"age"]) { id xa = [d objectForKey:@"xage"]; if (xa) [d setObject:xa forKey:@"age"]; }
+                } else {
+                    if (![[d objectForKey:@"name"] length]) { NSString *xl = [d objectForKey:@"xlname"]; if ([xl length]) [d setObject:xl forKey:@"name"]; }
+                }
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [self reply:cb json:J(d)];
+                    [uid release]; [selfId release]; [selfName release]; [cb release];
+                });
+            }
+        });
+        return;
+    }
     if ([cmd isEqualToString:@"openqzone"]) {
         [self openQzone];
         [self reply:cb json:@"{\"ok\":1}"];
@@ -1059,6 +1532,19 @@ static NSString *S(const char *p, unsigned cap)
         [_qzUrl release]; _qzUrl = [url copy];
         [_qzName release]; _qzName = [title copy];
         _qzTitle.text = title;
+        /* 每个新链接新建 UIWebView，避免 QQ空间/打赏页共用返回历史互相串页 */
+        [_qzWeb removeFromSuperview];
+        [_qzWeb release];
+        _qzWeb = nil;
+        CGRect wf = CGRectMake(0, 48, _window.bounds.size.width, _window.bounds.size.height - 48);
+        _qzWeb = [[UIWebView alloc] initWithFrame:wf];
+        _qzWeb.delegate = self;
+        _qzWeb.scalesPageToFit = YES;
+        _qzWeb.backgroundColor = [UIColor whiteColor];
+        _qzWeb.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        [_qz addSubview:_qzWeb];
+        [_qz bringSubviewToFront:_qzSpin];
+        _qzLoaded = NO;
         NSURL *u = [NSURL URLWithString:url];
         [_qzWeb loadRequest:[NSURLRequest requestWithURL:u cachePolicy:NSURLRequestUseProtocolCachePolicy timeoutInterval:30]];
     }

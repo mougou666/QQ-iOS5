@@ -8,7 +8,8 @@ typedef struct {
     uint64_t uin;
     qq_ticket tmp_pwd,tmp_sig,qr_ticket,tgt,d2;
     uint8_t tgtgt_key[16],d2_key[16],wt_key[16],session_id[4],ksid[64],skey[256];
-    unsigned ksid_size,skey_size,authenticated,registered;
+    uint8_t vip_pskey[192],qzone_pskey[192],qzone_pt4[192];
+    unsigned ksid_size,skey_size,vip_pskey_size,qzone_pskey_size,qzone_pt4_size,authenticated,registered;
     char nickname[81];
 } qq_account;
 typedef struct {

@@ -40,8 +40,8 @@ mkdir -p "$APP"
 cp "$OUT/QQ" "$APP/QQ"
 cp "$ROOT/Info.plist" "$APP/Info.plist"
 cp "$ROOT/src/index.html" "$APP/index.html"
-rm -f "$APP"/Icon.png "$APP"/Icon@2x.png "$APP"/Icon-72.png "$APP"/Icon-72@2x.png "$APP"/iTunesArtwork.png
-cp "$ROOT/icons/Icon.png" "$APP/Icon.png"
+rm -f "$APP"/Icon.png "$APP"/Icon@2x.png "$APP"/Icon-72.png "$APP"/Icon-72@2x.png "$APP"/Icon-Small.png "$APP"/Icon-Small@2x.png "$APP"/iTunesArtwork.png
+for f in "$ROOT"/icons/Icon*.png; do [ -f "$f" ] && cp "$f" "$APP/"; done
 "$TC/ldid" -S "$APP/QQ" || true
 chmod +x "$APP/QQ"
 file "$APP/QQ"

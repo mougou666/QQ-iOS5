@@ -525,6 +525,16 @@ int qq_web_skey(char *out,unsigned cap)
 {
     if(!out||!cap)return 0;out[0]=0;unsigned n=c.account.skey_size;if(n>cap-1)n=cap-1;for(unsigned i=0;i<n;++i)out[i]=(char)c.account.skey[i];out[n]=0;return (int)n;
 }
+int qq_web_pskey(const char *domain,char *pskey,unsigned pcap,char *pt4,unsigned tcap)
+{
+    const uint8_t *p=0;unsigned n=0,t=0;
+    if(domain&&!strcmp(domain,"vip")){p=c.account.vip_pskey;n=c.account.vip_pskey_size;t=0;}
+    else if(domain&&!strcmp(domain,"qzone")){p=c.account.qzone_pskey;n=c.account.qzone_pskey_size;t=c.account.qzone_pt4_size;}
+    else return 0;
+    if(pskey&&pcap){pskey[0]=0;if(n>pcap-1)n=pcap-1;for(unsigned i=0;i<n;++i)pskey[i]=(char)p[i];pskey[n]=0;}
+    if(pt4&&tcap){pt4[0]=0;unsigned k=t;if(k>tcap-1)k=tcap-1;for(unsigned i=0;i<k;++i)pt4[i]=(char)c.account.qzone_pt4[i];pt4[k]=0;}
+    return (int)n;
+}
 enum qq_result qq_add_friend(const qq_config *cfg,const char *uid,const char *comment,int *setting)
 {
     (void)cfg;if(setting)*setting=1;uint64_t target=number(uid);if(!target)return error(QQ_RESPONSE,"QQ号不正确");

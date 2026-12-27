@@ -38,6 +38,7 @@ enum qq_result qq_search_user(const qq_config *,const char *,qq_profile *);
 enum qq_result qq_search_group(const qq_config *,const char *,qq_group_search_list *);
 enum qq_result qq_join_group(const qq_config *,const char *,const char *);
 int qq_web_skey(char *,unsigned);
+int qq_web_pskey(const char *,char *,unsigned,char *,unsigned);
 enum qq_result qq_send(const qq_config *,int group,const char *id,const char *message);
 enum qq_result qq_send_at(const qq_config *,int group,const char *id,const char *message,uint64_t at_uin,const char *at_name);
 enum qq_result qq_image_send(const qq_config *,int group,const char *id,const uint8_t *,unsigned,unsigned,unsigned,unsigned);
