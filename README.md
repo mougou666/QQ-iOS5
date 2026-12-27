@@ -1,4 +1,4 @@
-# QQ iOS 5 真号版（v1.2.7）
+# QQ iOS 5 真号版（v1.2.8）
 
 在 iPhone 4s / iOS 5+ 的 WebView 里运行的老版本风格 QQ 客户端。原生壳负责网络、协议、登录态和文件，界面是单文件 HTML/CSS/JS（ES5，兼容旧 WebKit）。协议引擎纯 C 实现，无 Python 后端、无数据库。
 
