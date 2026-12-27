@@ -46,7 +46,9 @@ static int append(unsigned kind)
     memset(record,0,HEADER);qq_writer h={record,0,24,1};qq_put(&h,"H1QQHST1",8);qq_num(&h,local.account,8);qq_num(&h,kind,4);qq_num(&h,PAYLOAD,4);
     if(!h1qq_identity_random(local.identity,record+24,24)){local.failed=1;return 0;}
     crypto_aead_lock(record+HEADER,record+48,local.key,record+24,record,AD,record+HEADER,PAYLOAD);
-    h1_file *f=h1_fopen(local.path,"r+b");if(!f){f=h1_fopen(local.path,"rb");if(f){h1_fclose(f);local.failed=1;return 0;}f=h1_fopen(local.path,"wb");}if(!f){local.failed=1;return 0;}
+    h1_file *f=h1_fopen(local.path,"r+b");
+    if(!f){h1_file *probe=h1_fopen(local.path,"rb");if(probe){(void)h1_fclose(probe);(void)h1_remove(local.path);}f=h1_fopen(local.path,"wb");}
+    if(!f){local.failed=1;return 0;}
     int end=size(f),ok=0;
     if(end>=0&&end<=0x7fffffff-RECORD){int at=end-end%RECORD;ok=h1_fseek(f,at,H1_SEEK_SET)==at&&h1_fwrite(record,1,RECORD,f)==RECORD;}
     if(h1_fclose(f))ok=0;if(!ok)local.failed=1;return ok;

@@ -3,6 +3,7 @@
 #include "h1_filesystem.h"
 #include "monocypher.h"
 #include <string.h>
+#include <stdio.h>
 
 enum {HEADER=72,AD=56,CAPACITY=4608};
 static void key_for(const h1qq_identity *id,uint8_t key[32])
@@ -43,7 +44,7 @@ done:
 }
 int qq_saved_session_save(h1qq_identity *id,const qq_account *a)
 {
-    uint8_t data[CAPACITY],key[32]={0},check[256];int ok=0;h1_file *f=0;
+    uint8_t data[CAPACITY],key[32]={0},check[256];int ok=0;h1_file *f=0;char tmp[128];
     if(!id->ready||!usable(a))goto done;
     memset(data,0,HEADER);qq_writer w={data+HEADER,0,sizeof data-HEADER,1};
     qq_num(&w,a->uin,8);qq_short(&w,(qq_view){a->tgt.data,a->tgt.size});qq_short(&w,(qq_view){a->d2.data,a->d2.size});
@@ -52,14 +53,19 @@ int qq_saved_session_save(h1qq_identity *id,const qq_account *a)
     qq_writer h={data,0,32,1};qq_put(&h,"H1QQSES1",8);qq_num(&h,QQ_NATIVE_SUB_APP_ID,4);qq_put(&h,id->uuid,16);qq_num(&h,w.size,4);
     if(!h1qq_identity_random(id,data+32,24))goto done;key_for(id,key);
     crypto_aead_lock(data+HEADER,data+56,key,data+32,data,AD,data+HEADER,w.size);
-    f=h1_fopen(QQ_SESSION_PATH,"wb");if(!f)goto done;
+    snprintf(tmp,sizeof tmp,"%s.new",QQ_SESSION_PATH);
+    f=h1_fopen(tmp,"wb");if(!f)goto failed;
     {unsigned written=h1_fwrite(data,1,size,f);int closed=h1_fclose(f);f=0;if(written!=size||closed)goto failed;}
-    f=h1_fopen(QQ_SESSION_PATH,"rb");if(!f)goto failed;
+    f=h1_fopen(tmp,"rb");if(!f)goto failed;
     for(unsigned at=0;at<size;){unsigned n=size-at;if(n>sizeof check)n=sizeof check;if(h1_fread(check,1,n,f)!=n||memcmp(check,data+at,n))goto failed;at+=n;}
     if(h1_fread(check,1,1,f))goto failed;
-    {int closed=h1_fclose(f);f=0;if(closed)goto failed;}ok=1;goto done;
+    {int closed=h1_fclose(f);f=0;if(closed)goto failed;}
+    if(h1_rename(tmp,QQ_SESSION_PATH))goto failed;
+    ok=1;goto done;
 failed:
-    if(f){(void)h1_fclose(f);f=0;}qq_saved_session_forget();
+    if(f){(void)h1_fclose(f);f=0;}
+    (void)h1_remove(tmp);
+    /* Keep any previous valid session file; a failed write must never log the user out. */
 done:
     if(f)(void)h1_fclose(f);qq_clear(data,sizeof data);qq_clear(key,sizeof key);qq_clear(check,sizeof check);return ok;
 }

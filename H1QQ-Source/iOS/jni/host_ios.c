@@ -189,6 +189,11 @@ int h1_mkdir(const char *path)
     char p[1024]; map_path(path,p,sizeof p);
     return mkdir(p,0755);
 }
+int h1_rename(const char *old_path,const char *new_path)
+{
+    char a[1024],b[1024]; map_path(old_path,a,sizeof a); map_path(new_path,b,sizeof b);
+    return rename(a,b);
+}
 
 static uint32_t crc32_bytes(const uint8_t *data,unsigned size)
 {
@@ -205,7 +210,12 @@ void host_bootstrap(void)
     for(unsigned i=0;i<sizeof dirs/sizeof dirs[0];++i) h1_mkdir(dirs[i]);
     const char *path="A:\\\xd3\xa6\xd3\xc3\\\xca\xfd\xbe\xdd\\QQ\\H1QQ.ID";
     FILE *f=host_fopen(path,"rb");
-    if(f){ uint8_t probe[80]; unsigned n=(unsigned)fread(probe,1,80,f); fclose(f); if(n==80) return; }
+    if(f){ uint8_t probe[80]; unsigned n=(unsigned)fread(probe,1,80,f); fclose(f);
+        if(n==80 && !memcmp(probe,"H1QQID1",7)){
+            uint32_t want=(uint32_t)probe[76]|((uint32_t)probe[77]<<8)|((uint32_t)probe[78]<<16)|((uint32_t)probe[79]<<24);
+            if(crc32_bytes(probe,76)==want) return;
+        }
+    }
     uint8_t rec[80]; memset(rec,0,sizeof rec);
     memcpy(rec,"H1QQID1",7);
     for(unsigned i=0;i<32;++i) rec[24+i]=(uint8_t)(arc4random()&0xff);

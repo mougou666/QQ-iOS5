@@ -100,6 +100,7 @@ int qq_login_result(qq_account *a,qq_view plain,uint8_t *scratch,uint32_t cap,un
     if(!qq_tlv_find(records,0x10a,&v)||!ticket(&tgt,v)||!qq_tlv_find(records,0x143,&v)||!ticket(&d2,v)||!qq_tlv_find(records,0x305,&v)||v.size!=16){qq_clear(&tgt,sizeof tgt);qq_clear(&d2,sizeof d2);qq_clear(scratch,n);return 0;}
     copy(d2_key,v.data,16);a->tgt=tgt;a->d2=d2;copy(a->d2_key,d2_key,16);
     if(qq_tlv_find(records,0x108,&v)&&v.size<=sizeof a->ksid){copy(a->ksid,v.data,v.size);a->ksid_size=v.size;}
+    if(qq_tlv_find(records,0x120,&v)&&v.size&&v.size<=sizeof a->skey){copy(a->skey,v.data,v.size);a->skey_size=v.size;}
     if(qq_tlv_find(records,0x134,&v)&&v.size==16)copy(a->wt_key,v.data,16);
     if(qq_tlv_find(records,0x11a,&v)&&v.size>=5){unsigned length=v.data[4];if(length<=v.size-5)qq_copy_text(a->nickname,sizeof a->nickname,(qq_view){v.data+5,length});}
     a->authenticated=1;qq_clear(&a->tmp_pwd,sizeof a->tmp_pwd);qq_clear(&a->tmp_sig,sizeof a->tmp_sig);qq_clear(&a->qr_ticket,sizeof a->qr_ticket);

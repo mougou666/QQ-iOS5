@@ -64,21 +64,33 @@ int qq_jce_next(qq_reader *r,qq_jce_field *f){return jce_next(r,f,0);}
 int qq_jce_find(qq_view v,unsigned tag,qq_jce_field *f)
 {qq_reader r={v.data,v.size,0,1};while(qq_jce_next(&r,f))if(f->tag==tag)return 1;return 0;}
 static int equals(qq_view a,const char *b){qq_view v=qq_string(b);if(a.size!=v.size)return 0;for(uint32_t i=0;i<a.size;++i)if(a.data[i]!=v.data[i])return 0;return 1;}
+static int jce_map_get(qq_view body,unsigned count,const char *key,qq_jce_field *out)
+{
+    qq_reader r={body.data,body.size,0,1};char keys[768];keys[0]=0;
+    for(unsigned i=0;i<count;++i){qq_jce_field k,v;if(!qq_jce_next(&r,&k)||!qq_jce_next(&r,&v))return 0;
+        if(k.type==6||k.type==7){unsigned n=k.bytes.size;if(n>40)n=40;if(strlen(keys)+n+8<sizeof keys){if(keys[0])strcat(keys,";");strncat(keys,(const char*)k.bytes.data,n);}}
+        if(!key||equals(k.bytes,key)){*out=v;return 1;}}
+    qq_app_diag("PAYLOAD key missing want=%s keys=%s",key?key:"",keys);return 0;
+}
+static int jce_unwrap(qq_jce_field f,qq_view *payload)
+{
+    if(f.type==13||f.type==10){qq_reader inner={f.bytes.data,f.bytes.size,0,1};qq_jce_field body;
+        if(qq_jce_next(&inner,&body)&&body.type==10){*payload=body.bytes;return 1;}}
+    *payload=f.bytes;return 1;
+}
 int qq_jce_payload(qq_view packet,const char *key,qq_view *payload)
 {
-    qq_jce_field f;if(!qq_jce_find(packet,7,&f)||f.type!=13)return 0;
-    qq_view data=f.bytes;for(unsigned depth=0;depth<3;++depth){
-        if(!qq_jce_find(data,0,&f)||f.type!=8)return 0;unsigned count=f.count;qq_reader r={f.bytes.data,f.bytes.size,0,1};int found=0;char keys[768];keys[0]=0;
-        for(unsigned i=0;i<count;++i){qq_jce_field k,v;if(!qq_jce_next(&r,&k)||!qq_jce_next(&r,&v))return 0;
-            if(k.type==6||k.type==7){unsigned n=k.bytes.size;if(n>40)n=40;if(strlen(keys)+n+8<sizeof keys){if(keys[0])strcat(keys,";");strncat(keys,(const char*)k.bytes.data,n);}}
-            if(!key||equals(k.bytes,key)||depth){f=v;found=1;break;}}
-        if(!found){qq_app_diag("PAYLOAD key missing want=%s depth=%u keys=%s",key?key:"",depth,keys);return 0;}if(f.type==13){qq_reader inner={f.bytes.data,f.bytes.size,0,1};qq_jce_field body;
-            if(qq_jce_next(&inner,&body)&&body.type==10){*payload=body.bytes;return 1;}*payload=f.bytes;return 1;}
-        if(f.type!=8)return 0;/* v2 nested map: reconstruct view including its header. */
-        data=f.bytes;qq_reader nested={data.data,data.size,0,1};qq_jce_field k,v;
-        if(!f.count||!qq_jce_next(&nested,&k)||!qq_jce_next(&nested,&v)||v.type!=13)return 0;
-        qq_reader inner={v.bytes.data,v.bytes.size,0,1};qq_jce_field body;if(qq_jce_next(&inner,&body)&&body.type==10)*payload=body.bytes;else *payload=v.bytes;return 1;
-    }return 0;
+    qq_jce_field f,m;if(!qq_jce_find(packet,7,&f))return 0;
+    if(f.type==8){if(!jce_map_get(f.bytes,f.count,key,&m))return 0;if(m.type==8){qq_jce_field n;if(!jce_map_get(m.bytes,m.count,NULL,&n))return 0;m=n;}return jce_unwrap(m,payload);}
+    if(f.type!=13)return 0;
+    qq_view data=f.bytes;if(!qq_jce_find(data,0,&f)||f.type!=8)return 0;
+    if(!jce_map_get(f.bytes,f.count,key,&m))return 0;
+    if(m.type==13)return jce_unwrap(m,payload);
+    if(m.type==8){
+        if(m.count&&m.count<=4){qq_jce_field n;if(jce_map_get(m.bytes,m.count,NULL,&n)&&(n.type==13||n.type==10))return jce_unwrap(n,payload);}
+        return jce_unwrap(m,payload);
+    }
+    return 0;
 }
 int qq_jce_request(qq_writer *out,uint32_t seq,const char *servant,const char *function,const char *key,qq_view body,unsigned packet_type)
 {

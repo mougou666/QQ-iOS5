@@ -7,8 +7,8 @@ typedef struct {uint16_t size;uint8_t data[2048];} qq_ticket;
 typedef struct {
     uint64_t uin;
     qq_ticket tmp_pwd,tmp_sig,qr_ticket,tgt,d2;
-    uint8_t tgtgt_key[16],d2_key[16],wt_key[16],session_id[4],ksid[64];
-    unsigned ksid_size,authenticated,registered;
+    uint8_t tgtgt_key[16],d2_key[16],wt_key[16],session_id[4],ksid[64],skey[256];
+    unsigned ksid_size,skey_size,authenticated,registered;
     char nickname[81];
 } qq_account;
 typedef struct {

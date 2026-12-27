@@ -13,4 +13,5 @@ int h1_fseek(h1_file *file,int offset,int whence);
 int h1_ftell(h1_file *file);
 int h1_remove(const char *path);
 int h1_mkdir(const char *path);
+int h1_rename(const char *old_path,const char *new_path);
 #endif
