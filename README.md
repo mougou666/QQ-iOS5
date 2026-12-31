@@ -1,6 +1,6 @@
 # QQ iOS5 1.3.1 Build 1227
 
-本项目为 **源码公开但受限项目（Source-available）**，不是开源项目。  
+本项目为 **源码公开但受限项目（Source-available）**
 **保留所有权利（All Rights Reserved）。**
 
 ## 允许
