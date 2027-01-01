@@ -1,4 +1,4 @@
-# QQ iOS5 1.3.1 Build 1227
+# QQ iOS5 1.4.1 Build 2711
 
 本项目为 **源码公开但受限项目（Source-available）**
 **保留所有权利（All Rights Reserved）。**
