@@ -1,4 +1,5 @@
 #include "qq.h"
+#include "qq_codec.h"
 #include "qq_business.h"
 #include "qq_crypto.h"
 #include "qq_profile.h"
@@ -197,16 +198,18 @@ static void qq_hex_log(const char *tag,const uint8_t *data,unsigned n)
 }
 static int inflate_any(const uint8_t *src,unsigned src_len,uint8_t *dst,unsigned dst_cap,unsigned *out_len)
 {
-    int modes[3]={-15,15,31};unsigned offsets[4]={0,4,5,8};unsigned i,j;
+    int modes[12]={15,31,-15, 15,31,-15, 15,31,-15, 15,31,-15};
+    unsigned offsets[12]={0,0,0, 4,4,4, 5,5,5, 8,8,8};unsigned k;
     qq_inflate_log("INFLATE begin in=%u cap=%u",src_len,dst_cap);
-    for(i=0;i<3;++i)for(j=0;j<4;++j){
-        if(offsets[j]>=src_len)continue;
+    for(k=0;k<12;++k){
+        unsigned off=offsets[k];int mode=modes[k];
+        if(off>=src_len)continue;
         z_stream s;int ret;memset(&s,0,sizeof s);
-        s.next_in=(Bytef *)src+offsets[j];s.avail_in=src_len-offsets[j];s.next_out=dst;s.avail_out=dst_cap;
-        if(inflateInit2(&s,modes[i])!=Z_OK){qq_inflate_log("INFLATE mode=%d off=%u initfail",modes[i],offsets[j]);continue;}
+        s.next_in=(Bytef *)src+off;s.avail_in=src_len-off;s.next_out=dst;s.avail_out=dst_cap;
+        if(inflateInit2(&s,mode)!=Z_OK){qq_inflate_log("INFLATE mode=%d off=%u initfail",mode,off);continue;}
         ret=inflate(&s,Z_FINISH);
-        if(ret==Z_STREAM_END&&s.total_out>0){*out_len=(unsigned)s.total_out;qq_inflate_log("INFLATE OK mode=%d off=%u out=%u",modes[i],offsets[j],(unsigned)s.total_out);inflateEnd(&s);return 1;}
-        qq_inflate_log("INFLATE fail mode=%d off=%u ret=%d out=%u avail_in=%u",modes[i],offsets[j],ret,(unsigned)s.total_out,(unsigned)s.avail_in);
+        if(ret==Z_STREAM_END&&s.total_out>0){*out_len=(unsigned)s.total_out;qq_inflate_log("INFLATE OK mode=%d off=%u out=%u",mode,off,(unsigned)s.total_out);inflateEnd(&s);return 1;}
+        qq_inflate_log("INFLATE fail mode=%d off=%u ret=%d out=%u avail_in=%u",mode,off,ret,(unsigned)s.total_out,(unsigned)s.avail_in);
         inflateEnd(&s);
     }
     qq_inflate_log("INFLATE ALLFAILED");
@@ -650,7 +653,6 @@ enum qq_result qq_send_at(const qq_config *cfg,int group,const char *id,const ch
     qq_copy_text(own.sender_name,sizeof own.sender_name,qq_string(c.account.nickname));store_message(0,&own);++c.sent_acks;c.phase=8;qq_native_save_report();return QQ_OK;
 }
 enum qq_result qq_send(const qq_config *cfg,int group,const char *id,const char *message){return qq_send_at(cfg,group,id,message,0,NULL);}
-
 /* ---------- image send (OffPicUp / GroupPicUp + highway upload) ---------- */
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -737,3 +739,23 @@ enum qq_result qq_image_send(const qq_config *cfg,int group,const char *id,const
     char url[320],mark[360];if(group)snprintf(url,sizeof url,"https://gchat.qpic.cn/gchatpic_new/0/0-0-%s/0",hx);else snprintf(url,sizeof url,"https://c2cpicdw.qpic.cn/offpic_new/0/0-0-%s/0",hx);snprintf(mark,sizeof mark,"[[IMG:%s]]",url);
     qq_text_message own={0};own.sender=c.account.uin;own.recipient=own.peer=peer;own.sequence=seq;own.time=now;own.group=(unsigned)group;own.random=rnd;own.flags=QQ_MESSAGE_LOCAL|QQ_MESSAGE_RANDOM;qq_copy_text(own.text,sizeof own.text,qq_string(mark));qq_copy_text(own.sender_name,sizeof own.sender_name,qq_string(c.account.nickname));store_message(0,&own);++c.sent_acks;c.phase=8;qq_native_save_report();return QQ_OK;
 }
+
+/* ---------- voice PTT request bridge ---------- */
+
+static int voice_pb_bytes(qq_view m,unsigned tag,qq_view *out)
+{
+    qq_field f;
+    if(!qq_pb_find(m,tag,&f)) return 0;
+    if(f.type==2){ *out=f.bytes; return 1; }
+    *out=(qq_view){0,0}; return 1;
+}
+static int voice_pb_num(qq_view m,unsigned tag,uint64_t *out)
+{
+    qq_field f;
+    if(!qq_pb_find(m,tag,&f)) return 0;
+    if(f.type==0||f.type==5){ *out=f.value; return 1; }
+    return 0;
+}
+/* 取回语音下载地址：群聊走 PttStore.GroupPttDown，私聊走 PttCenterSvr 下载申请。 */
+
+uint32_t qq_last_sequence(void){return c.message_seq;}

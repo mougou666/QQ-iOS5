@@ -2,13 +2,13 @@
 #define H1QQ_APP_H
 #include <stdint.h>
 #include "qq_contacts.h"
-enum {QQ_MESSAGES_MAX=12,QQ_TEXT_MAX=385};
+enum {QQ_MESSAGES_MAX=200,QQ_TEXT_MAX=385};
 enum qq_result {QQ_OK,QQ_OFFLINE,QQ_FIRMWARE,QQ_NETWORK,QQ_AUTH,QQ_HTTP,QQ_TOO_LARGE,QQ_RESPONSE,QQ_REJECTED,QQ_CANCELLED};
 typedef struct {unsigned native;} qq_config;
 typedef struct {char id[21],name[81],nick[81];unsigned category;} qq_person;
 typedef struct {qq_person items[QQ_PEOPLE_MAX];unsigned count,truncated;qq_category categories[QQ_CATEGORIES_MAX];unsigned category_count;} qq_people;
-typedef struct {char sender[81],text[385];unsigned mine;uint32_t time;char sender_id[21];} qq_message;
-typedef struct {qq_message items[12];unsigned count;} qq_messages;
+typedef struct {char sender[81],text[385];unsigned mine;uint32_t time;char sender_id[21];uint32_t sequence;uint64_t uid;} qq_message;
+typedef struct {qq_message items[QQ_MESSAGES_MAX];unsigned count;} qq_messages;
 enum {QQ_FAV_MAX=64};
 typedef struct {char name[80],url[256];} qq_fav_item;
 typedef struct {qq_fav_item items[QQ_FAV_MAX];unsigned count,max_roam;} qq_fav_list;
@@ -41,6 +41,7 @@ int qq_web_skey(char *,unsigned);
 int qq_web_pskey(const char *,char *,unsigned,char *,unsigned);
 enum qq_result qq_send(const qq_config *,int group,const char *id,const char *message);
 enum qq_result qq_send_at(const qq_config *,int group,const char *id,const char *message,uint64_t at_uin,const char *at_name);
+uint32_t qq_last_sequence(void);
 enum qq_result qq_image_send(const qq_config *,int group,const char *id,const uint8_t *,unsigned,unsigned,unsigned,unsigned);
 int qq_tick_due(void);
 enum qq_result qq_tick(void);

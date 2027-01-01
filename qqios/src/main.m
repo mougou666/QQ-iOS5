@@ -1,6 +1,6 @@
 #import <UIKit/UIKit.h>
 #import <Foundation/Foundation.h>
-#import <AVFoundation/AVFoundation.h>
+#include <dlfcn.h>
 #include <stdlib.h>
 #include <string.h>
 #include <signal.h>
@@ -11,11 +11,17 @@
 #include <sys/stat.h>
 #include <sys/sysctl.h>
 #include <sys/utsname.h>
+#include <sys/mman.h>
+#include <errno.h>
+extern void sys_icache_invalidate(void *, size_t);
+extern void sys_dcache_flush(void *, size_t);
+extern int h1_ios_http_get(const char *url, unsigned max, uint8_t **out, unsigned *out_size);
 #include "qq.h"
 #include "avatars.h"
 #include "h1_filesystem.h"
 #include "qq_business.h"
 static NSString *S(const char *p, unsigned cap);
+static void ui_diag(NSString *fmt, ...);
 
 static char gStage[192] = "boot";
 static char gCrashPath[512];
@@ -46,6 +52,7 @@ void h1_ios_message_notify(const qq_text_message *m)
     qq_person rp; memset(&rp, 0, sizeof rp);
     snprintf(rp.id, sizeof rp.id, "%llu", (unsigned long long)m->peer);
     const char *nm = sender && [sender length] ? [sender UTF8String] : rp.id;
+    if (group) nm = rp.id; /* 群会话不用最后发言人名字冒充群名，群名由群列表提供 */
     snprintf(rp.name, sizeof rp.name, "%s", nm);
     snprintf(rp.nick, sizeof rp.nick, "%s", nm);
     qq_recent_save(&rp, (unsigned)group);
@@ -620,6 +627,7 @@ static void fetchQzoneData(NSString *uid, BOOL selfFlag, NSMutableDictionary *d)
 {
     UIWindow *_window;
     UIWebView *_web;
+    UIImageView *_splash;
     dispatch_queue_t _q;
     BOOL _loginRunning;
     BOOL _loggedIn;
@@ -673,6 +681,17 @@ static void fetchQzoneData(NSString *uid, BOOL selfFlag, NSMutableDictionary *d)
     _window.rootViewController = vc;
     [_window makeKeyAndVisible];
     [[UIApplication sharedApplication] setStatusBarHidden:YES];
+    _splash = [[UIImageView alloc] initWithFrame:_window.bounds];
+    _splash.backgroundColor = [UIColor whiteColor];
+    _splash.contentMode = UIViewContentModeScaleAspectFit;
+    _splash.clipsToBounds = YES;
+    NSString *spath = [[NSBundle mainBundle] pathForResource:@"start" ofType:@"png"];
+    UIImage *simg = spath ? [UIImage imageWithContentsOfFile:spath] : [UIImage imageNamed:@"start.png"];
+    _splash.image = simg;
+    _splash.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [_window addSubview:_splash];
+    [_window bringSubviewToFront:_splash];
+    [self performSelector:@selector(hideSplash) withObject:nil afterDelay:1.6];
 
     NSString *root = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) objectAtIndex:0];
     snprintf(gCrashPath, sizeof gCrashPath, "%s/qq-crash.log", [root UTF8String]);
@@ -707,10 +726,23 @@ static void fetchQzoneData(NSString *uid, BOOL selfFlag, NSMutableDictionary *d)
     }
 
     NSString *page = [[NSBundle mainBundle] pathForResource:@"index" ofType:@"html"];
-    [_web loadRequest:[NSURLRequest requestWithURL:[NSURL fileURLWithPath:page]]];
+    [_web loadRequest:[NSURLRequest requestWithURL:[NSURL fileURLWithPath:page] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:30]];
 
     _timer = [NSTimer scheduledTimerWithTimeInterval:3.0 target:self selector:@selector(onTick:) userInfo:nil repeats:YES];
     return YES;
+}
+
+- (void)hideSplash
+{
+    if (!_splash) return;
+    UIImageView *sp = _splash;
+    _splash = nil;
+    [UIView animateWithDuration:0.25 animations:^{
+        sp.alpha = 0.0;
+    } completion:^(BOOL finished) {
+        [sp removeFromSuperview];
+        [sp release];
+    }];
 }
 
 - (void)dealloc
@@ -722,6 +754,7 @@ static void fetchQzoneData(NSString *uid, BOOL selfFlag, NSMutableDictionary *d)
         _bgTask = UIBackgroundTaskInvalid;
     }
     [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [_splash release];
     [_web release]; [_qz release]; [_window release];
     [super dealloc];
 }
@@ -1035,6 +1068,171 @@ static void fetchQzoneData(NSString *uid, BOOL selfFlag, NSMutableDictionary *d)
         });
         return;
     }
+    if ([cmd isEqualToString:@"qzalbums"]) {
+        [cb retain];
+        dispatch_async(_q, ^{
+            @autoreleasepool {
+                NSMutableDictionary *d = [NSMutableDictionary dictionary];
+                char skey[300] = "", qpsk[300] = "", pt4[300] = "";
+                qq_web_skey(skey, sizeof skey);
+                int qn = qq_web_pskey("qzone", qpsk, sizeof qpsk, pt4, sizeof pt4);
+                NSString *uid = _selfId;
+                if (qn <= 0 || ![uid length]) {
+                    [d setObject:[NSNumber numberWithInt:0] forKey:@"ok"];
+                    [d setObject:@"空间登录态不可用，请重新扫码登录" forKey:@"err"];
+                } else {
+                    unsigned gtk = gtkOf(qpsk);
+                    NSString *qck = [NSString stringWithFormat:@"p_skey=%s; p_uin=o%@; uin=o%@; skey=%s", qpsk, uid, uid, skey];
+                    if (pt4[0]) qck = [qck stringByAppendingFormat:@"; pt4_token=%s", pt4];
+                    NSString *ref = @"https://user.qzone.qq.com/";
+                    /* 相册列表：mobile 版接口，返回 JSON */
+                    NSString *alu = [NSString stringWithFormat:
+                        @"https://mobile.qzone.qq.com/list?qzonetoken=&g_tk=%u&format=json&res_type=2&res_uin=%@&action=0&count=50", gtk, uid];
+                    long ast = 0;
+                    NSData *ad = hget(alu, qck, ref, &ast);
+                    NSMutableArray *albums = [NSMutableArray array];
+                    id root = ad ? [NSJSONSerialization JSONObjectWithData:ad options:0 error:NULL] : nil;
+                    id data = [root isKindOfClass:[NSDictionary class]] ? [root objectForKey:@"data"] : nil;
+                    id vlist = [data isKindOfClass:[NSDictionary class]] ? [data objectForKey:@"album"] : nil;
+                    /* 回退1：h5 相册列表接口 */
+                    if (![vlist isKindOfClass:[NSArray class]]) {
+                        NSString *alu2 = [NSString stringWithFormat:
+                            @"https://h5.qzone.qq.com/proxy/domain/photo.qzone.qq.com/fcgi-bin/fcg_list_album_v3?g_tk=%u&hostUin=%@&uin=%@&inCharset=utf-8&outCharset=utf-8&format=jsonp&notice=0&filter=1&handset=4&pageNumModeSort=40&pageNumModeClass=15&needUserInfo=1&idcNum=0&callbackFun=", gtk, uid, uid];
+                        NSData *ad2 = hget(alu2, qck, ref, &ast);
+                        if (ad2) {
+                            NSString *txt = [[[NSString alloc] initWithData:ad2 encoding:NSUTF8StringEncoding] autorelease];
+                            if (txt) {
+                                /* 去掉 jsonp 包裹与 _Callback( ... ); */
+                                NSRange ob = [txt rangeOfString:@"{"];
+                                NSRange cb = [txt rangeOfString:@"}" options:NSBackwardsSearch];
+                                if (ob.location != NSNotFound && cb.location != NSNotFound && cb.location > ob.location) {
+                                    NSString *js = [txt substringWithRange:NSMakeRange(ob.location, cb.location - ob.location + 1)];
+                                    ad = [js dataUsingEncoding:NSUTF8StringEncoding];
+                                    root = [NSJSONSerialization JSONObjectWithData:ad options:0 error:NULL];
+                                    data = [root isKindOfClass:[NSDictionary class]] ? [root objectForKey:@"data"] : nil;
+                                    vlist = [data isKindOfClass:[NSDictionary class]] ? [data objectForKey:@"albumListModeSort"] : nil;
+                                    if (![vlist isKindOfClass:[NSArray class]])
+                                        vlist = [data isKindOfClass:[NSDictionary class]] ? [data objectForKey:@"albumListModeClass"] : nil;
+                                }
+                            }
+                        }
+                    }
+                    if ([vlist isKindOfClass:[NSArray class]]) {
+                        NSUInteger i;
+                        for (i = 0; i < [vlist count] && i < 50; i++) {
+                            id al = [vlist objectAtIndex:i];
+                            if (![al isKindOfClass:[NSDictionary class]]) continue;
+                            id aid = [al objectForKey:@"albumid"];
+                            if (![aid isKindOfClass:[NSString class]]) aid = [al objectForKey:@"id"];
+                            id nm = [al objectForKey:@"name"];
+                            id num = [al objectForKey:@"picnum"];
+                            if (![num isKindOfClass:[NSNumber class]]) num = [al objectForKey:@"picNum"];
+                            id cov = [al objectForKey:@"coverurl"];
+                            if (![cov isKindOfClass:[NSString class]]) cov = [al objectForKey:@"url"];
+                            if (![aid isKindOfClass:[NSString class]]) continue;
+                            [albums addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+                                aid, @"id",
+                                ([nm isKindOfClass:[NSString class]] ? nm : @"相册"), @"name",
+                                ([num isKindOfClass:[NSNumber class]] ? num : [NSNumber numberWithInt:0]), @"num",
+                                ([cov isKindOfClass:[NSString class]] ? cov : @""), @"cover", nil]];
+                        }
+                    }
+                    if (![albums count]) {
+                        [d setObject:[NSNumber numberWithInt:0] forKey:@"ok"];
+                        NSString *frag = @"";
+                        if (ad) {
+                            NSString *txt = [[[NSString alloc] initWithData:ad encoding:NSUTF8StringEncoding] autorelease];
+                            if (txt) frag = [txt substringToIndex:([txt length] > 240 ? 240 : [txt length])];
+                        }
+                        [d setObject:[NSString stringWithFormat:@"未取到相册 http=%ld %@", ast, frag] forKey:@"err"];
+                    } else {
+                        /* 逐相册取照片（最多前5个相册、每册50张，控制请求量） */
+                        NSUInteger i;
+                        for (i = 0; i < [albums count] && i < 5; i++) {
+                            NSMutableDictionary *al = [[albums objectAtIndex:i] mutableCopy];
+                            NSString *aid = [al objectForKey:@"id"];
+                            NSString *pu = [NSString stringWithFormat:
+                                @"https://mobile.qzone.qq.com/photo_list?g_tk=%u&format=json&hostuin=%@&topicId=%@_100&count=50&start=0", gtk, uid, aid];
+                            NSData *pd = hget(pu, qck, ref, NULL);
+                            NSMutableArray *pics = [NSMutableArray array];
+                            id pr = pd ? [NSJSONSerialization JSONObjectWithData:pd options:0 error:NULL] : nil;
+                            id pdata = [pr isKindOfClass:[NSDictionary class]] ? [pr objectForKey:@"data"] : nil;
+                            id plist = [pdata isKindOfClass:[NSDictionary class]] ? [pdata objectForKey:@"photolist"] : nil;
+                            NSString *pfrag = @"";
+                            if (![plist isKindOfClass:[NSArray class]]) {
+                                NSString *pu2 = [NSString stringWithFormat:
+                                    @"https://h5.qzone.qq.com/proxy/domain/photo.qzone.qq.com/fcgi-bin/cgi_list_photo?g_tk=%u&mode=0&idcNum=4&hostUin=%@&topicId=%@&noTopic=0&uin=%@&pageStart=0&pageNum=50&skipCmtCount=0&singleurl=1&batchId=&notice=0&appid=4&inCharset=utf-8&outCharset=utf-8&source=qzone&plat=qzone&outstyle=json&format=jsonp&json_esc=1&callbackFun=", gtk, uid, aid, uid];
+                                NSData *pd2 = hget(pu2, qck, ref, NULL);
+                                if (pd2) {
+                                    NSString *txt = [[[NSString alloc] initWithData:pd2 encoding:NSUTF8StringEncoding] autorelease];
+                                    if (txt) {
+                                        pfrag = [txt substringToIndex:([txt length] > 160 ? 160 : [txt length])];
+                                        NSRange ob = [txt rangeOfString:@"{"];
+                                        NSRange cb = [txt rangeOfString:@"}" options:NSBackwardsSearch];
+                                        if (ob.location != NSNotFound && cb.location != NSNotFound && cb.location > ob.location) {
+                                            NSString *js = [txt substringWithRange:NSMakeRange(ob.location, cb.location - ob.location + 1)];
+                                            NSData *jd = [js dataUsingEncoding:NSUTF8StringEncoding];
+                                            pr = [NSJSONSerialization JSONObjectWithData:jd options:0 error:NULL];
+                                            pdata = [pr isKindOfClass:[NSDictionary class]] ? [pr objectForKey:@"data"] : nil;
+                                            plist = [pdata isKindOfClass:[NSDictionary class]] ? [pdata objectForKey:@"photoList"] : nil;
+                                        }
+                                    }
+                                }
+                            }
+                            if ([plist isKindOfClass:[NSArray class]]) {
+                                NSUInteger j;
+                                for (j = 0; j < [plist count] && j < 50; j++) {
+                                    id ph = [plist objectAtIndex:j];
+                                    if (![ph isKindOfClass:[NSDictionary class]]) continue;
+                                    id pic = [ph objectForKey:@"picinfo"];
+                                    if (![pic isKindOfClass:[NSDictionary class]]) pic = ph;
+                                    NSString *u = nil;
+                                    NSArray *keys = [NSArray arrayWithObjects:@"url", @"preurl", @"raw", @"origin_url", nil];
+                                    NSUInteger k;
+                                    for (k = 0; k < [keys count]; k++) {
+                                        id v = [pic objectForKey:[keys objectAtIndex:k]];
+                                        if ([v isKindOfClass:[NSString class]] && [v length]) { u = v; break; }
+                                    }
+                                    if (!u) {
+                                        id pu3 = [ph objectForKey:@"url"];
+                                        if ([pu3 isKindOfClass:[NSString class]] && [pu3 length]) u = pu3;
+                                    }
+                                    if (!u) {
+                                        id p1 = [pic objectForKey:@"1"];
+                                        if (![p1 isKindOfClass:[NSDictionary class]]) p1 = [ph objectForKey:@"photourl"];
+                                        if ([p1 isKindOfClass:[NSDictionary class]]) {
+                                            NSArray *szs = [NSArray arrayWithObjects:@"0", @"1", @"2", @"11", @"400", @"800", nil];
+                                            NSUInteger z;
+                                            for (z = 0; z < [szs count]; z++) {
+                                                id sz = [p1 objectForKey:[szs objectAtIndex:z]];
+                                                if ([sz isKindOfClass:[NSDictionary class]]) {
+                                                    id v = [sz objectForKey:@"url"];
+                                                    if ([v isKindOfClass:[NSString class]] && [v length]) { u = v; break; }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (u) [pics addObject:u];
+                                }
+                            }
+                            [al setObject:pics forKey:@"pics"];
+                            if (![pics count] && [pfrag length]) [al setObject:pfrag forKey:@"diag"];
+                            [albums replaceObjectAtIndex:i withObject:al];
+                            [al release];
+                        }
+                        if ([albums count] > 5) [albums removeObjectsInRange:NSMakeRange(5, [albums count] - 5)];
+                        [d setObject:[NSNumber numberWithInt:1] forKey:@"ok"];
+                        [d setObject:albums forKey:@"albums"];
+                    }
+                }
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [self reply:cb json:J(d)];
+                    [cb release];
+                });
+            }
+        });
+        return;
+    }
     if ([cmd isEqualToString:@"favlist"]) {
         [cb retain];
         dispatch_async(_q, ^{
@@ -1107,6 +1305,50 @@ static void fetchQzoneData(NSString *uid, BOOL selfFlag, NSMutableDictionary *d)
                 dispatch_async(dispatch_get_main_queue(), ^{
                     [self reply:cb json:J(d)];
                     [url release]; [pid release]; [cb release];
+                });
+            }
+        });
+        return;
+    }
+    if ([cmd isEqualToString:@"sendimageurl"]) {
+        int group = [[p objectForKey:@"group"] intValue] ? 1 : 0;
+        NSString *pid = [p objectForKey:@"id"];
+        NSString *url = [p objectForKey:@"url"];
+        if (![pid length] || ![url length] || [url length] > 600) {
+            [self reply:cb json:@"{\"ok\":0,\"err\":\"参数无效\"}"];
+            return;
+        }
+        NSString *lo = [url lowercaseString];
+        if (![lo hasPrefix:@"http://"] && ![lo hasPrefix:@"https://"]) {
+            [self reply:cb json:@"{\"ok\":0,\"err\":\"图片地址不可用\"}"];
+            return;
+        }
+        [cb retain]; [pid retain]; [url retain];
+        dispatch_async(_q, ^{
+            @autoreleasepool {
+                NSData *data = [[NSData alloc] initWithContentsOfURL:[NSURL URLWithString:url]];
+                UIImage *im = data ? [UIImage imageWithData:data] : nil;
+                NSDictionary *d;
+                if (!data || ![data length] || (unsigned long)[data length] > 6 * 1024 * 1024 || !im) {
+                    d = [NSDictionary dictionaryWithObjectsAndKeys:
+                        [NSNumber numberWithInt:0], @"ok", @"图片下载失败", @"err", nil];
+                } else {
+                    CGImageRef cg = im.CGImage;
+                    unsigned w = cg ? (unsigned)CGImageGetWidth(cg) : (unsigned)im.size.width;
+                    unsigned h = cg ? (unsigned)CGImageGetHeight(cg) : (unsigned)im.size.height;
+                    if (w < 1 || h < 1) { w = 100; h = 100; }
+                    qq_config cfg = {1};
+                    enum qq_result e = qq_image_send(&cfg, group, [pid UTF8String], (const uint8_t *)[data bytes], (unsigned)[data length], w, h, 1000);
+                    NSString *msg = (e == QQ_OK) ? @"" : S(qq_last_error, sizeof qq_last_error);
+                    d = [NSDictionary dictionaryWithObjectsAndKeys:
+                        [NSNumber numberWithInt:(e == QQ_OK ? 1 : 0)], @"ok",
+                        (msg ? msg : @""), @"err", nil];
+                    ui_diag(@"forward image group=%d id=%@ e=%d", group, pid, (int)e);
+                }
+                [data release];
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [self reply:cb json:J(d)];
+                    [pid release]; [url release]; [cb release];
                 });
             }
         });
@@ -1344,7 +1586,9 @@ static void fetchQzoneData(NSString *uid, BOOL selfFlag, NSMutableDictionary *d)
                             S(x->text, sizeof x->text), @"text",
                             S(x->sender_id, sizeof x->sender_id), @"sid",
                             [NSNumber numberWithBool:(x->mine != 0)], @"mine",
-                            [NSNumber numberWithUnsignedInt:x->time], @"time", nil];
+                            [NSNumber numberWithUnsignedInt:x->time], @"time",
+                            [NSNumber numberWithUnsignedInt:x->sequence], @"seq",
+                            [NSNumber numberWithUnsignedLongLong:x->uid], @"uid", nil];
                         [a addObject:o];
                     }
                 }
@@ -1393,6 +1637,7 @@ static void fetchQzoneData(NSString *uid, BOOL selfFlag, NSMutableDictionary *d)
                 NSDictionary *d = [NSDictionary dictionaryWithObjectsAndKeys:
                     [NSNumber numberWithBool:(e == QQ_OK)], @"ok",
                     [NSNumber numberWithInt:(int)e], @"code",
+                    [NSNumber numberWithUnsignedInt:qq_last_sequence()], @"seq",
                     (e == QQ_OK ? @"" : S(qq_last_error, sizeof qq_last_error)), @"err", nil];
                 dispatch_async(dispatch_get_main_queue(), ^{ [self reply:cb json:J(d)]; });
             }

@@ -92,7 +92,7 @@ void qq_local_select(unsigned group,uint64_t peer,const qq_text_message *cache,u
 {
     unsigned used=0;for(unsigned i=count;i>0&&used<QQ_MESSAGES_MAX;--i){const qq_text_message *m=&cache[i-1];if(m->group==group&&m->peer==peer&&!represented(history_selected,used,m))history_selected[used++]=*m;}
     used=scan(history_selected,used,QQ_MESSAGES_MAX,group,peer);chronological(history_selected,used);memset(out,0,sizeof *out);
-    for(unsigned i=0;i<used;++i){qq_text_message *m=&history_selected[i];qq_message *to=&out->items[out->count++];to->mine=m->sender==local.account;to->time=m->time;decimal(m->sender,to->sender_id);memcpy(to->text,m->text,sizeof to->text);memcpy(to->sender,m->sender_name,sizeof to->sender);if(!to->sender[0])decimal(m->sender,to->sender);}
+    for(unsigned i=0;i<used;++i){qq_text_message *m=&history_selected[i];qq_message *to=&out->items[out->count++];to->mine=m->sender==local.account;to->time=m->time;to->sequence=m->sequence;to->uid=m->uid;decimal(m->sender,to->sender_id);memcpy(to->text,m->text,sizeof to->text);memcpy(to->sender,m->sender_name,sizeof to->sender);if(!to->sender[0])decimal(m->sender,to->sender);}
     qq_clear(history_selected,sizeof history_selected);
 }
 int qq_local_touch(const qq_person *person,unsigned group)

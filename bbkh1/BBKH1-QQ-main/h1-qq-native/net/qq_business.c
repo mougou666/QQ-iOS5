@@ -4,6 +4,11 @@ void qq_app_diag(const char *, ...);
 static void copy(void *d,const void *s,unsigned n){uint8_t *a=d;const uint8_t *b=s;for(unsigned i=0;i<n;++i)a[i]=b[i];}
 static uint64_t pbnum(qq_view v,unsigned tag){qq_field f;return qq_pb_find(v,tag,&f)&&f.type==0?f.value:0;}
 static qq_view pbbytes(qq_view v,unsigned tag){qq_field f;return qq_pb_find(v,tag,&f)&&f.type==2?f.bytes:(qq_view){0,0};}
+static void pb_hex(char *out,unsigned cap,qq_view v){
+    static const char hx[]="0123456789ABCDEF";unsigned n=v.size<48?v.size:48,o=0;
+    for(unsigned i=0;i<n&&o+2<cap;++i){out[o++]=hx[v.data[i]>>4];out[o++]=hx[v.data[i]&15];}
+    out[o]=0;
+}
 int qq_register_body(const qq_account *a,const uint8_t guid[16],uint32_t seq,uint8_t *out,uint32_t cap,uint32_t *size)
 {
     uint8_t body[2048];qq_writer w={body,0,sizeof body,1};qq_jce_int(&w,0,(int64_t)a->uin);qq_jce_int(&w,1,7);qq_jce_int(&w,2,0);qq_jce_string(&w,3,qq_string(""));qq_jce_int(&w,4,11);
@@ -112,6 +117,16 @@ int qq_message_reconcile(qq_text_message *old,const qq_text_message *message,uin
         if(!localimg&&((old->uid&&old->uid==message->uid)||(!old->uid&&!message->uid&&old->sequence==message->sequence&&old->time==message->time&&(!both_random||old->random==message->random))))return 1;
         if(old->sender!=self||!((old->flags^message->flags)&QQ_MESSAGE_LOCAL))return 0;
         uint32_t distance=old->time>message->time?old->time-message->time:message->time-old->time;
+        int echo_bad=!message->text[0]||!strcmp(message->text,"[非文字消息]");
+        int same_echo=both_random?old->random==message->random:(old->sequence&&old->sequence==message->sequence);
+        if(echo_bad&&same_echo&&distance<=120){
+            char keep[sizeof old->text];memcpy(keep,old->text,sizeof keep);
+            char keep_name[sizeof old->sender_name];memcpy(keep_name,old->sender_name,sizeof keep_name);
+            uint32_t saved_random=old->random,saved_flags=old->flags;*old=*message;
+            memcpy(old->text,keep,sizeof keep);memcpy(old->sender_name,keep_name,sizeof keep_name);
+            if(!(old->flags&QQ_MESSAGE_RANDOM)&&(saved_flags&QQ_MESSAGE_RANDOM)){old->random=saved_random;old->flags|=QQ_MESSAGE_RANDOM;}
+            return 2;
+        }
         if((strcmp(old->text,message->text)&&!(oldimg&&newimg))||!(both_random?old->random==message->random:!old->group&&old->sequence==message->sequence&&distance<=120))return 0;
         /* A server echo may arrive either before or after the successful ACK. */
         if(old->flags&QQ_MESSAGE_LOCAL){uint32_t saved_random=old->random,saved_flags=old->flags;*old=*message;
@@ -125,8 +140,10 @@ int qq_text_message_parse(qq_view message,uint64_t self,unsigned group,qq_text_m
     qq_field random;if(qq_pb_find(pbbytes(rich,1),3,&random)&&random.type==0){out->random=(uint32_t)random.value;out->flags|=QQ_MESSAGE_RANDOM;}
     if(group){qq_view info=pbbytes(head,9);out->peer=pbnum(info,1);qq_copy_text(out->sender_name,sizeof out->sender_name,pbbytes(info,4));}else out->peer=out->sender==self?out->recipient:out->sender;
     if(!out->sender_name[0])qq_copy_text(out->sender_name,sizeof out->sender_name,pbbytes(head,14));
-    qq_reader r={rich.data,rich.size,0,1};qq_field f;unsigned used=0,nontext=0;
+    qq_view pttv=pbbytes(rich,4);if(pttv.size&&!out->text[0])qq_copy_text(out->text,sizeof out->text,qq_string("[语音]"));
+    qq_reader r={rich.data,rich.size,0,1};qq_field f;unsigned used=out->text[0]?(unsigned)strlen(out->text):0,nontext=0;
     while(qq_pb_next(&r,&f))if(f.tag==2&&f.type==2){
+        if(pbbytes(f.bytes,45).size)continue;
         qq_view text=pbbytes(f.bytes,1),str=pbbytes(text,1);
         if(str.size){
             unsigned room=sizeof out->text-1-used,n=str.size;if(n>room)n=room;while(n<str.size&&n&&(str.data[n]&0xc0)==0x80)--n;
@@ -158,7 +175,6 @@ int qq_text_message_parse(qq_view message,uint64_t self,unsigned group,qq_text_m
             else nontext=1;
             continue;
         }
-        /* 非图片元素细分：商城/动画表情、普通表情、语音，其余归为非文字消息 */
         {
             const char *tok=0;
             if(pbbytes(f.bytes,6).size)tok="[动画表情]";
@@ -178,7 +194,7 @@ int qq_get_messages_result(qq_view data,uint64_t self,uint8_t cookie[1024],unsig
         else if(f.tag==3){if(f.type!=2||f.bytes.size>1024)return 0;copy(cookie,f.bytes.data,f.bytes.size);*cookie_size=f.bytes.size;}
         else if(f.tag==4){if(f.type!=0||f.value>2)return 0;*flag=(unsigned)f.value;}
         else if(f.tag==5&&f.type==2){qq_reader pair={f.bytes.data,f.bytes.size,0,1};qq_field msg;
-            while(qq_pb_next(&pair,&msg))if(msg.tag==4&&msg.type==2){qq_text_message parsed;if(qq_text_message_parse(msg.bytes,self,0,&parsed)&&sink(context,&parsed))return 0;}if(!pair.ok)return 0;}
+            while(qq_pb_next(&pair,&msg))if(msg.tag==4&&msg.type==2){qq_text_message parsed;qq_view mh=pbbytes(msg.bytes,1);unsigned mg=pbbytes(mh,9).size?1:0;if(qq_text_message_parse(msg.bytes,self,mg,&parsed)&&sink(context,&parsed))return 0;}if(!pair.ok)return 0;}
     }return r.ok&&!result;
 }
 int qq_delete_messages_body(qq_view data,uint8_t *out,uint32_t cap,uint32_t *size)
